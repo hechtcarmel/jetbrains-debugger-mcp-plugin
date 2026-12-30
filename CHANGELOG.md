@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [5.6.0] - 2026-12-30
+
 ### Added
 
 - Opt into compact inspection results per call or in IDE settings. Breakpoint, variable, thread and run configuration lists support paging. Filter breakpoints by exact file and variables by exact name.
@@ -331,7 +333,8 @@
 - MCP protocol version 2024-11-05
 - Compatible with all JetBrains IDEs that support XDebugger (IntelliJ IDEA, PyCharm, WebStorm, GoLand, PhpStorm, RubyMine, CLion, Rider, Android Studio)
 
-[Unreleased]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.2...HEAD
+[Unreleased]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.6.0...HEAD
+[5.6.0]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.2...5.6.0
 [5.5.2]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.1...5.5.2
 [5.5.1]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.0...5.5.1
 [5.5.0]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.4.0...5.5.0
