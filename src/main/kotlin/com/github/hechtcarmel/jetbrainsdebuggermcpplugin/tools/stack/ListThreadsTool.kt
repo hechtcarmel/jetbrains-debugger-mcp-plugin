@@ -48,7 +48,7 @@ class ListThreadsTool : AbstractMcpTool() {
         val suspendContext = session.suspendContext
             ?: return createErrorResult("No suspend context available")
 
-        val threads = ExecutionStackUtils.collectExecutionStacks(suspendContext)
+        val threads = ExecutionStackUtils.collectExecutionStacks(suspendContext, requireComplete = page.isExplicit)
         val activeStack = suspendContext.activeExecutionStack
 
         val threadInfos = page.select(threads).map { stack ->

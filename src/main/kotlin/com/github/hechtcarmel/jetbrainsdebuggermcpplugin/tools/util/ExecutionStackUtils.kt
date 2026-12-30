@@ -1,16 +1,18 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util
 
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.ToolExecutionError
 import com.intellij.xdebugger.frame.XExecutionStack
 import com.intellij.xdebugger.frame.XSuspendContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Bridges XSuspendContext.computeExecutionStacks' callback API to coroutines.
- * The active execution stack is always first; on timeout or error the stacks
- * collected so far (at minimum the active one) are returned.
+ * Unpaged callers retain the active stack on timeout and collected stacks on error.
+ * Explicit pages require the final batch to distinguish a short page from a partial list.
  */
 object ExecutionStackUtils {
 
@@ -18,7 +20,8 @@ object ExecutionStackUtils {
 
     suspend fun collectExecutionStacks(
         suspendContext: XSuspendContext,
-        timeoutMs: Long = DEFAULT_TIMEOUT_MS
+        timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+        requireComplete: Boolean = false
     ): List<XExecutionStack> {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { continuation ->
@@ -37,8 +40,13 @@ object ExecutionStackUtils {
                         last: Boolean
                     ) {
                         for (stack in executionStacks) {
-                            if (!stacks.any { it.hashCode() == stack.hashCode() }) {
+                            val previous = stacks.firstOrNull { it.hashCode() == stack.hashCode() }
+                            if (previous == null) {
                                 stacks.add(stack)
+                            } else if (requireComplete && previous != stack) {
+                                // The legacy wire ID cannot distinguish these two threads.
+                                incomplete("thread IDs collide")
+                                return
                             }
                         }
                         if (last && resumed.compareAndSet(false, true)) {
@@ -46,13 +54,21 @@ object ExecutionStackUtils {
                         }
                     }
 
+                    private fun incomplete(reason: String) {
+                        if (!resumed.compareAndSet(false, true)) return
+                        if (requireComplete) continuation.resumeWithException(incompleteThreads(reason))
+                        else continuation.resume(stacks.toList())
+                    }
+
                     override fun errorOccurred(errorMessage: String) {
-                        if (resumed.compareAndSet(false, true)) {
-                            continuation.resume(stacks.toList())
-                        }
+                        incomplete("the debugger reported an error")
                     }
                 })
             }
-        } ?: listOfNotNull(suspendContext.activeExecutionStack)
+        } ?: if (requireComplete) throw incompleteThreads("the debugger timed out")
+        else listOfNotNull(suspendContext.activeExecutionStack)
     }
+
+    private fun incompleteThreads(reason: String) =
+        ToolExecutionError("Incomplete thread list because $reason. No page returned.")
 }

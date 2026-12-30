@@ -33,7 +33,12 @@ values and empty lists. No mode shortens identifiers or truncates variable value
 (nonnegative, default 0) and `limit` (1–500, omitted means all remaining) in either mode.
 For example, call `list_breakpoints` with `{"compact":true,"limit":10,"offset":0}`, then offset 10.
 Use the exact returned path for `file_path`. Counts cover the filtered set before paging.
-Other lists finish when fewer than `limit` entries arrive, possibly an empty final page.
+Only a **successful** page with fewer than `limit` entries (possibly zero) indicates the end.
+When you send `limit` or `offset` (even zero), `get_variables` and `list_threads` return
+`isError: true` without a page if enumeration times out, fails or is incomplete. Keep the
+offset unchanged on error. Retry transient failures while the session is still paused.
+Calls without either argument retain the earlier best-effort behavior. An unavailable
+individual value still occupies its slot in a successfully enumerated list.
 The active thread or configuration may be outside the page. Pages follow live IDE order and
 can shift across calls. Refresh after mutations or stepping and always use returned IDs.
 

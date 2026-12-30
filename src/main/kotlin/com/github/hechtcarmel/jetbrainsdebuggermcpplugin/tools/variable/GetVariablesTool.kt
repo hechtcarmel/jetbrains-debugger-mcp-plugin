@@ -86,9 +86,9 @@ class GetVariablesTool : AbstractMcpTool() {
             StackFrameUtils.getFrameAtIndex(session, frameIndex)
         } ?: return createErrorResult("No stack frame available at index $frameIndex")
 
-        val variables = FrameVariablesCollector.collectVariables(frame, select = { children ->
+        val variables = FrameVariablesCollector.collectVariables(frame, requireComplete = page.isExplicit) { children ->
             page.select(if (name == null) children else children.filter { it.first == name })
-        })
+        }
 
         return createJsonResult(VariablesResult(
             sessionId = getSessionId(session),

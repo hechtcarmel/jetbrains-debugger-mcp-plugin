@@ -1,5 +1,6 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util
 
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.ToolExecutionError
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models.VariableInfo
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.xdebugger.frame.XCompositeNode
@@ -16,6 +17,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.Icon
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Collects a stack frame's variables in two stages: first the children list, then each
@@ -32,9 +34,10 @@ object FrameVariablesCollector {
         childrenTimeoutMs: Long = CHILDREN_TIMEOUT_MS,
         presentationTimeoutMs: Long = PRESENTATION_TIMEOUT_MS,
         placeholderTexts: Set<String> = VariablePresentationUtils.defaultPlaceholderTexts(),
+        requireComplete: Boolean = false,
         select: (List<Pair<String, XValue>>) -> List<Pair<String, XValue>> = { it }
     ): List<VariableInfo> {
-        val children = collectChildren(frame, childrenTimeoutMs) ?: return emptyList()
+        val children = collectChildren(frame, childrenTimeoutMs, requireComplete) ?: return emptyList()
         return coroutineScope {
             // Filter and page before asking the debuggee for potentially expensive presentations.
             select(children).map { (name, value) ->
@@ -61,11 +64,13 @@ object FrameVariablesCollector {
 
     /**
      * Resolves the frame's direct children, accumulating addChildren batches until last=true.
-     * Returns null on timeout, an empty list when the frame reports an error.
+     * Unpaged callers retain null on timeout and an empty list on error. Explicit pages
+     * must never turn an incomplete child list into a successful end-of-list marker.
      */
     suspend fun collectChildren(
         frame: XStackFrame,
-        timeoutMs: Long = CHILDREN_TIMEOUT_MS
+        timeoutMs: Long = CHILDREN_TIMEOUT_MS,
+        requireComplete: Boolean = false
     ): List<Pair<String, XValue>>? {
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { continuation ->
@@ -93,10 +98,14 @@ object FrameVariablesCollector {
 
                     override fun setAlreadySorted(alreadySorted: Boolean) {}
 
+                    private fun incomplete(reason: String) {
+                        if (!completed.compareAndSet(false, true)) return
+                        if (requireComplete) continuation.resumeWithException(incompleteVariables(reason))
+                        else continuation.resume(emptyList())
+                    }
+
                     override fun setErrorMessage(errorMessage: String) {
-                        if (completed.compareAndSet(false, true)) {
-                            continuation.resume(emptyList())
-                        }
+                        incomplete("the debugger reported an error")
                     }
 
                     override fun setErrorMessage(errorMessage: String, link: XDebuggerTreeNodeHyperlink?) {
@@ -113,13 +122,20 @@ object FrameVariablesCollector {
                     // Still an abstract member of XCompositeNode even though deprecated, so it must
                     // be implemented; the real behaviour lives in the two-arg overload below.
                     @Deprecated("Deprecated in Java")
-                    override fun tooManyChildren(remaining: Int) {}
+                    override fun tooManyChildren(remaining: Int) {
+                        if (requireComplete) incomplete("the debugger truncated the list")
+                    }
 
-                    override fun tooManyChildren(remaining: Int, addNextChildren: Runnable) {}
+                    override fun tooManyChildren(remaining: Int, addNextChildren: Runnable) {
+                        if (requireComplete) incomplete("the debugger truncated the list")
+                    }
 
                     override fun isObsolete(): Boolean = completed.get()
                 })
             }
-        }
+        } ?: if (requireComplete) throw incompleteVariables("the debugger timed out") else null
     }
+
+    private fun incompleteVariables(reason: String) =
+        ToolExecutionError("Incomplete variable list because $reason. No page returned.")
 }
