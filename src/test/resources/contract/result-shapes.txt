@@ -24,6 +24,7 @@ kind: CLASS
   breakpoints: LIST [required,non-null]
   totalCount: INT [required,non-null]
   enabledCount: INT [required,non-null]
+  sharedFile: STRING [nullable,optional]
 
 ## com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models.BreakpointHitInfo
 kind: CLASS

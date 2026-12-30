@@ -11,7 +11,7 @@ import kotlinx.serialization.json.*
 
 class ListRunSessionsTool : AbstractMcpTool() {
     override val name = "list_run_sessions"
-    override val description = "Lists ordinary Run executions observed by this plugin, including starting, running, stopping, failed_start, terminated and unavailable records. IDs start with run: and cannot be used with Debug tools. Metadata is limited to 128 sessions per project; oldest finished records are evicted first. Console history remains owned by the IDE; closing/reusing tabs or clearing/cyclic history can remove it. Read and stop operations never fall back to another session."
+    override val description = "List up to 128 observed ordinary Run sessions with lifecycle states. Old finished records and IDE console history can expire. Debug tools reject run: IDs."
     override val annotations = ToolAnnotationPresets.readOnly("List Run Sessions")
     override val inputSchema = buildJsonObject {
         put("type", "object")
@@ -23,7 +23,7 @@ class ListRunSessionsTool : AbstractMcpTool() {
 
 class GetRunConsoleOutputTool : AbstractMcpTool() {
     override val name = "get_run_console_output"
-    override val description = "Reads only the exact ordinary Run session_id returned by execute_run_configuration(mode=run) or list_run_sessions. Returns session lifecycle/exit/failure diagnostics plus a bounded console page, or consoleError when no retained readable text is available. Failed or terminated sessions do not imply successful startup. Never launches, stops, pauses, flushes or changes console focus. lines defaults to 100 (max 1000), offset skips newest retained lines, max_chars defaults to 20000 (max 100000 UTF-16 characters). Pages keep their end when truncated. Line positions are relative to current IDE history, not durable cursors; cleared/evicted output is unrecoverable."
+    override val description = "Read lifecycle, diagnostics and retained console (or consoleError) for an exact Run ID. Pages shift as IDE history changes. Lost text cannot be recovered."
     override val annotations = ToolAnnotationPresets.readOnly("Get Run Console Output")
     override val inputSchema = buildJsonObject {
         put("type", "object")
@@ -47,7 +47,7 @@ class GetRunConsoleOutputTool : AbstractMcpTool() {
 
 class StopRunSessionTool : AbstractMcpTool() {
     override val name = "stop_run_session"
-    override val description = "Requests termination of only the exact ordinary Run session_id. Requires a run: ID; rejects Debug IDs. Does not search by name, PID or focused tab. Sessions without a live handler return not_running. A stopping response is a request, not confirmation of process exit; inspect list_run_sessions for completion."
+    override val description = "Request termination of an exact run: ID only. Check list_run_sessions to confirm exit. No live handler returns not_running."
     override val annotations = ToolAnnotationPresets.mutable("Stop Run Session")
     override val inputSchema = buildJsonObject {
         put("type", "object")

@@ -7,6 +7,8 @@ import com.intellij.xdebugger.frame.XValueChildrenList
 import com.intellij.xdebugger.frame.XValueNode
 import com.intellij.xdebugger.frame.XValuePlace
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +50,24 @@ class FrameVariablesCollectorTest {
                 }
             }
         }
+
+    @Test
+    fun `selection skips presentation of unrequested children across batches`() = runBlocking {
+        var inspected = false
+        val other = object : XValue() {
+            override fun computePresentation(node: XValueNode, place: XValuePlace) {
+                inspected = true
+                node.setPresentation(null, "int", "0", false)
+            }
+        }
+        val frame = frameOf("x" to other, "y" to other, "x" to syncValue("42"), batches = 3)
+        val page = ResultPage(buildJsonObject { put("offset", 1); put("limit", 1) })
+        val values = FrameVariablesCollector.collectVariables(frame, placeholderTexts = placeholders) { children ->
+            page.select(children.filter { it.first == "x" })
+        }
+        assertEquals("42", values.single().value)
+        assertEquals(false, inspected)
+    }
 
     @Test
     fun `collects sync and async values without placeholders or duplicates`() = runBlocking {

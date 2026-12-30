@@ -20,10 +20,7 @@ class ListDebugSessionsTool : AbstractMcpTool() {
 
     override val name = "list_debug_sessions"
 
-    override val description = """
-        Lists all active debug sessions with their IDs, names, and states.
-        Use to discover session IDs when multiple debug sessions are running, or to check which session is current.
-    """.trimIndent()
+    override val description = "List active debug sessions, IDs, states and current selection."
 
     override val annotations = ToolAnnotationPresets.readOnly("List Debug Sessions")
 

@@ -24,18 +24,15 @@ class GetDebugSessionStatusTool : AbstractMcpTool() {
 
     override val name = "get_debug_session_status"
 
-    override val description = """
-        Returns the complete current state of a debug session: execution location, variables, stack trace, and surrounding source code.
-        This is the primary tool for understanding where execution stopped and why. Use after any execution control operation (resume, step, pause) to see the result.
-    """.trimIndent()
+    override val description = "Inspect session state and pause location. Full mode adds locals, stack and source."
 
     override val annotations = ToolAnnotationPresets.readOnly("Get Debug Status")
 
     override val outputSchema: JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
-            putJsonObject("sessionId") { put("type", "string"); put("description", "Unique identifier for the debug session") }
-            putJsonObject("name") { put("type", "string"); put("description", "Display name of the debug session") }
+            putJsonObject("sessionId") { put("type", "string") }
+            putJsonObject("name") { put("type", "string") }
             putJsonObject("state") { put("type", "string"); put("description", "Current state: 'running', 'paused', or 'stopped'") }
             putSessionStatusProperties()
         }
@@ -47,23 +44,25 @@ class GetDebugSessionStatusTool : AbstractMcpTool() {
         putJsonObject("properties") {
             val (propName, propSchema) = projectPathProperty()
             put(propName, propSchema)
+            put("compact", booleanProperty("Skip locals, source and stack unless requested."))
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
-            put("include_variables", booleanProperty("Include variables from current frame", default = true))
-            put("include_source_context", booleanProperty("Include source code around current line", default = true))
+            put("include_variables", booleanProperty("Frame locals. Default on in full mode."))
+            put("include_source_context", booleanProperty("Nearby source. Default on in full mode."))
             put("source_context_lines", integerProperty("Lines of context above/below current line", default = 5, minimum = 0, maximum = 50))
-            put("max_stack_frames", integerProperty("Maximum stack frames in summary", default = 10, minimum = 1, maximum = 200))
+            put("max_stack_frames", integerProperty("Stack limit. Full mode defaults to 10.", minimum = 1, maximum = 200))
         }
         put("required", buildJsonArray { })
         put("additionalProperties", false)
     }
 
     override suspend fun doExecute(project: Project, arguments: JsonObject): CallToolResult {
+        val compact = compactRequested(arguments)
         val sessionId = ToolArguments.optionalString(arguments, "session_id")
-        val includeVariables = ToolArguments.optionalBoolean(arguments, "include_variables", default = true)
-        val includeSourceContext = ToolArguments.optionalBoolean(arguments, "include_source_context", default = true)
+        val includeVariables = ToolArguments.optionalBoolean(arguments, "include_variables", default = !compact)
+        val includeSourceContext = ToolArguments.optionalBoolean(arguments, "include_source_context", default = !compact)
         val sourceContextLines = ToolArguments.optionalInt(arguments, "source_context_lines", default = 5, min = 0, max = 50)
-        val maxStackFrames = ToolArguments.optionalInt(arguments, "max_stack_frames", default = 10, min = 1, max = 200)
+        val maxStackFrames = ToolArguments.optionalInt(arguments, "max_stack_frames", default = if (compact) 0 else 10, min = 1, max = 200)
 
         val session = requireSession(project, sessionId)
 
@@ -76,6 +75,6 @@ class GetDebugSessionStatusTool : AbstractMcpTool() {
             maxStackFrames = maxStackFrames
         )
 
-        return createJsonResult(status)
+        return createJsonResult(status, compact)
     }
 }

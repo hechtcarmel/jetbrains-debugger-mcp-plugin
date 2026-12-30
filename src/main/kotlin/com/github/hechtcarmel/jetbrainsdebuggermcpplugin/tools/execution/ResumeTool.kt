@@ -10,10 +10,7 @@ class ResumeTool : AbstractExecutionControlTool() {
 
     override val name = "resume_execution"
 
-    override val description = """
-        Resumes program execution from a paused state.
-        Execution continues until the next breakpoint, exception, or program completion. Use get_debug_session_status afterward to see where execution stopped.
-    """.trimIndent()
+    override val description = "Resume a paused session. Use wait_for_pause for the next stop."
 
     override val annotations = ToolAnnotationPresets.mutable("Resume Execution")
 

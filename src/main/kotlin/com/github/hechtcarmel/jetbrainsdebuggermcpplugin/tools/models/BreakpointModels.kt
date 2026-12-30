@@ -1,5 +1,7 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,13 +9,14 @@ import kotlinx.serialization.Serializable
  *
  * Returned by list_breakpoints and set_breakpoint tools.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BreakpointInfo(
     val id: String,
     val type: String,
     val file: String? = null,
     val line: Int? = null,
-    val enabled: Boolean = true,
+    @EncodeDefault val enabled: Boolean = true,
     val condition: String? = null,
     val logMessage: String? = null,
     val suspendPolicy: String? = null,

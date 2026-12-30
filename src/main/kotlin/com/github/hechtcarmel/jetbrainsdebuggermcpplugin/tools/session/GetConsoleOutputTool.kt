@@ -20,11 +20,7 @@ import kotlinx.serialization.json.putJsonObject
 class GetConsoleOutputTool : AbstractMcpTool() {
     override val name = "get_console_output"
 
-    override val description = """
-        Reads retained text from a debug session's console, including logpoint results and stdout/stderr rendered there. Works while running or paused, without evaluating code or changing execution.
-        Returns the last lines by default; offset skips that many newest lines to page backward. Line numbers are 1-based within the console's currently retained buffer, not a durable cursor: clearing or the IDE's cyclic buffer can remove older output. Output is also capped by max_chars, keeping the end of the selected page when truncated.
-        hasDeferredOutput means the IDE still has text waiting to render; read again later for that text. Reading does not unpause console output. Language consoles use output history, never the unsubmitted input editor; duplex consoles use their primary console. Consoles without an accessible text history return an error. Only debug sessions are supported, not plain Run configurations or terminals.
-    """.trimIndent()
+    override val description = "Read retained debug console output and logpoints while running or paused. Pages count backward from the newest text and can shift on eviction. Retry if hasDeferredOutput. For Run use get_run_console_output."
 
     override val annotations = ToolAnnotationPresets.readOnly("Get Console Output")
 
@@ -35,9 +31,9 @@ class GetConsoleOutputTool : AbstractMcpTool() {
             put(projectName, projectSchema)
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
-            put("lines", integerProperty("Maximum number of console lines to return, selecting the newest lines by default.", 100, 1, 1000))
-            put("offset", integerProperty("Number of newest lines to skip before selecting the page. Relative to the retained buffer at the time of this call.", 0, 0))
-            put("max_chars", integerProperty("Maximum UTF-16 characters returned. Oversized pages keep their end and report truncated=true.", 20000, 1, 100000))
+            put("lines", integerProperty("Newest lines to return.", 100, 1, 1000))
+            put("offset", integerProperty("Newest retained lines to skip.", 0, 0))
+            put("max_chars", integerProperty("UTF-16 limit. Keeps page end.", 20000, 1, 100000))
         }
         put("required", buildJsonArray { })
         put("additionalProperties", false)

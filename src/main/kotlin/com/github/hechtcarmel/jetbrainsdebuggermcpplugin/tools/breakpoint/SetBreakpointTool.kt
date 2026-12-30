@@ -42,10 +42,7 @@ class SetBreakpointTool : AbstractMcpTool() {
 
     override val name = "set_breakpoint"
 
-    override val description = """
-        Sets a breakpoint at a specific file and line number, optionally with conditions or logging.
-        Use to pause execution at specific code locations. Execution will stop when the breakpoint is hit (unless using log-only mode with suspend_policy='none').
-    """.trimIndent()
+    override val description = "Set a line breakpoint. For a non-stopping logpoint set log_message and suspend_policy='none'."
 
     override val annotations = ToolAnnotationPresets.idempotentMutable("Set Breakpoint")
 
@@ -56,8 +53,8 @@ class SetBreakpointTool : AbstractMcpTool() {
             put(propName, propSchema)
             put("file_path", stringProperty("Absolute path to the file. Files inside JAR/ZIP archives are supported with the '!/' separator, e.g. '/path/to/lib-sources.jar!/com/example/Foo.kt' (the IDE's 'Copy Absolute Path' format for library sources)."))
             put("line", integerProperty("1-based line number", minimum = 1))
-            put("condition", stringProperty("Boolean expression that must evaluate to true for the breakpoint to pause execution. Uses the target language syntax (e.g., 'count > 10', 'name.equals(\"test\")'). Evaluated each time the line is reached."))
-            put("log_message", stringProperty("Message to log when breakpoint is hit (tracepoint). Use {expression} syntax to include evaluated values (e.g., 'x={x}, y={y}'). When set with suspend_policy='none', creates a non-stopping logpoint."))
+            put("condition", stringProperty("Target-language predicate evaluated on each hit."))
+            put("log_message", stringProperty("Log text with {expression} substitutions, e.g. x={x}."))
             putJsonObject("suspend_policy") {
                 put("type", "string")
                 putJsonArray("enum") {
@@ -65,7 +62,7 @@ class SetBreakpointTool : AbstractMcpTool() {
                     add(JsonPrimitive("thread"))
                     add(JsonPrimitive("none"))
                 }
-                put("description", "Thread suspend policy: 'all' suspends all threads (default), 'thread' suspends only the current thread, 'none' logs without stopping (use with log_message for logpoints)")
+                put("description", "Suspend all threads, only this thread, or none.")
                 put("default", "all")
             }
             put("enabled", booleanProperty("Whether breakpoint is enabled", default = true))

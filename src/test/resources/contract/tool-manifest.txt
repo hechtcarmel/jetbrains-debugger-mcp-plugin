@@ -5,10 +5,7 @@
 
 ## attach_android_debugger
 description:
-  Attaches the IDE's Android debugger to an existing Android app process and returns the session ID, without installing or launching the app or opening a process chooser.
-  Call list_android_processes first, then supply process_name or process_id and device_serial when needed. Names match exactly, including :subprocess suffixes. Both selectors, when supplied, must match; ambiguous targets return an error listing candidates.
-  Requires the Android plugin and a connected Android device or emulator. Defaults to Android's Java/Kotlin debugger (debugger_id: Java); other debugger IDs depend on installed Android debuggers.
-  New attachments use default debugger state and do not inherit a run configuration's LLDB startup commands or symbol directories. An existing matching debug session in the same project may be reused.
+  Attach to a running app from list_android_processes via the Android plugin. Supply PID or exact name (both must match if given). Ambiguity fails. May reuse a session. New attachments omit run configuration LLDB commands and symbols.
 annotations:
   {
     "destructiveHint": false,
@@ -26,20 +23,20 @@ inputSchema:
         "type": "string"
       },
       "device_serial": {
-        "description": "Exact Android device serial; required when the process selector matches multiple devices",
+        "description": "Device serial to disambiguate matches.",
         "type": "string"
       },
       "process_id": {
-        "description": "PID of the running Android process; required unless process_name is supplied",
+        "description": "Running Android PID.",
         "minimum": 1,
         "type": "integer"
       },
       "process_name": {
-        "description": "Exact Android process name including any :subprocess suffix; required unless process_id is supplied",
+        "description": "Exact name including :subprocess.",
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -51,11 +48,7 @@ outputSchema:
 
 ## evaluate_expression
 description:
-  Evaluates an arbitrary expression in the current debug context and returns the result.
-  Use to compute values, call methods, or inspect complex expressions. Can modify state if the expression has side effects.
-  Evaluation is filtered by the IDE's Evaluate Expression safety mode unless it is set to Unrestricted.
-  
-  **Language limitations:** Native debuggers (LLDB/GDB) used for Rust, C++, and Go have limited expression evaluation. Method calls (e.g., `s.len()`, `vec.size()`) may not work. Variable inspection works well. Full expression support is available in Java, Kotlin, Python, and JavaScript.
+  Evaluate in a paused frame. May change state and is subject to IDE safety settings. Native LLDB/GDB may reject method calls.
 annotations:
   {
     "destructiveHint": false,
@@ -68,7 +61,7 @@ inputSchema:
   {
     "properties": {
       "expression": {
-        "description": "Expression to evaluate in the current context. Can be a variable name, method call, arithmetic, or complex expression. May be blocked by the IDE's Evaluate Expression safety mode. Examples: 'x', 'list.size()', 'a + b * 2', 'String.format(\"%d\", count)'",
+        "description": "Target-language expression, e.g. count + 1.",
         "type": "string"
       },
       "frame_index": {
@@ -78,11 +71,11 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -96,9 +89,7 @@ outputSchema:
 
 ## execute_run_configuration
 description:
-  Executes a run configuration in either 'run' or 'debug' mode.
-  Use when you need to run or debug a specific configuration. For debugging with full session tracking, prefer start_debug_session instead.
-  Run mode returns a run: sessionId before asynchronous startup completes. status=starting is not confirmation of success; inspect list_run_sessions/get_run_console_output for failed_start, exit code and retained output. Use stop_run_session for that exact Run ID. Debug tools do not accept Run IDs.
+  Launch a configuration. Prefer start_debug_session for debugging. Run returns a run: ID before startup succeeds. Check list_run_sessions or get_run_console_output for failures. Debug tools reject Run IDs.
 annotations:
   {
     "destructiveHint": false,
@@ -124,7 +115,7 @@ inputSchema:
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -138,9 +129,7 @@ outputSchema:
 
 ## get_console_output
 description:
-  Reads retained text from a debug session's console, including logpoint results and stdout/stderr rendered there. Works while running or paused, without evaluating code or changing execution.
-  Returns the last lines by default; offset skips that many newest lines to page backward. Line numbers are 1-based within the console's currently retained buffer, not a durable cursor: clearing or the IDE's cyclic buffer can remove older output. Output is also capped by max_chars, keeping the end of the selected page when truncated.
-  hasDeferredOutput means the IDE still has text waiting to render; read again later for that text. Reading does not unpause console output. Language consoles use output history, never the unsubmitted input editor; duplex consoles use their primary console. Consoles without an accessible text history return an error. Only debug sessions are supported, not plain Run configurations or terminals.
+  Read retained debug console output and logpoints while running or paused. Pages count backward from the newest text and can shift on eviction. Retry if hasDeferredOutput. For Run use get_run_console_output.
 annotations:
   {
     "destructiveHint": false,
@@ -154,30 +143,30 @@ inputSchema:
     "properties": {
       "lines": {
         "default": 100,
-        "description": "Maximum number of console lines to return, selecting the newest lines by default.",
+        "description": "Newest lines to return.",
         "maximum": 1000,
         "minimum": 1,
         "type": "integer"
       },
       "max_chars": {
         "default": 20000,
-        "description": "Maximum UTF-16 characters returned. Oversized pages keep their end and report truncated=true.",
+        "description": "UTF-16 limit. Keeps page end.",
         "maximum": 100000,
         "minimum": 1,
         "type": "integer"
       },
       "offset": {
         "default": 0,
-        "description": "Number of newest lines to skip before selecting the page. Relative to the retained buffer at the time of this call.",
+        "description": "Newest retained lines to skip.",
         "minimum": 0,
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -240,8 +229,7 @@ outputSchema:
 
 ## get_debug_session_status
 description:
-  Returns the complete current state of a debug session: execution location, variables, stack trace, and surrounding source code.
-  This is the primary tool for understanding where execution stopped and why. Use after any execution control operation (resume, step, pause) to see the result.
+  Inspect session state and pause location. Full mode adds locals, stack and source.
 annotations:
   {
     "destructiveHint": false,
@@ -253,29 +241,30 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Skip locals, source and stack unless requested.",
+        "type": "boolean"
+      },
       "include_source_context": {
-        "default": true,
-        "description": "Include source code around current line",
+        "description": "Nearby source. Default on in full mode.",
         "type": "boolean"
       },
       "include_variables": {
-        "default": true,
-        "description": "Include variables from current frame",
+        "description": "Frame locals. Default on in full mode.",
         "type": "boolean"
       },
       "max_stack_frames": {
-        "default": 10,
-        "description": "Maximum stack frames in summary",
+        "description": "Stack limit. Full mode defaults to 10.",
         "maximum": 200,
         "minimum": 1,
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       },
       "source_context_lines": {
@@ -329,7 +318,6 @@ outputSchema:
         ]
       },
       "currentLocation": {
-        "description": "Current execution location",
         "properties": {
           "className": {
             "type": [
@@ -356,7 +344,6 @@ outputSchema:
         ]
       },
       "currentThread": {
-        "description": "The thread the debugger is currently focused on",
         "properties": {
           "frameCount": {
             "type": [
@@ -389,7 +376,6 @@ outputSchema:
         ]
       },
       "name": {
-        "description": "Display name of the debug session",
         "type": "string"
       },
       "pausedReason": {
@@ -400,18 +386,15 @@ outputSchema:
         ]
       },
       "sessionId": {
-        "description": "Unique identifier for the debug session",
         "type": "string"
       },
       "sourceContext": {
-        "description": "Source code around the current execution point",
         "type": [
           "object",
           "null"
         ]
       },
       "stackSummary": {
-        "description": "Stack trace summary",
         "items": {
           "properties": {
             "className": {
@@ -451,7 +434,6 @@ outputSchema:
         "type": "string"
       },
       "threadCount": {
-        "description": "Number of threads reported for the session",
         "type": "integer"
       },
       "totalStackDepth": {
@@ -459,7 +441,6 @@ outputSchema:
         "type": "integer"
       },
       "variables": {
-        "description": "Variables visible in current stack frame",
         "items": {
           "properties": {
             "hasChildren": {
@@ -490,7 +471,7 @@ outputSchema:
 
 ## get_run_console_output
 description:
-  Reads only the exact ordinary Run session_id returned by execute_run_configuration(mode=run) or list_run_sessions. Returns session lifecycle/exit/failure diagnostics plus a bounded console page, or consoleError when no retained readable text is available. Failed or terminated sessions do not imply successful startup. Never launches, stops, pauses, flushes or changes console focus. lines defaults to 100 (max 1000), offset skips newest retained lines, max_chars defaults to 20000 (max 100000 UTF-16 characters). Pages keep their end when truncated. Line positions are relative to current IDE history, not durable cursors; cleared/evicted output is unrecoverable.
+  Read lifecycle, diagnostics and retained console (or consoleError) for an exact Run ID. Pages shift as IDE history changes. Lost text cannot be recovered.
 annotations:
   {
     "destructiveHint": false,
@@ -523,7 +504,7 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
@@ -541,8 +522,7 @@ outputSchema:
 
 ## get_source_context
 description:
-  Returns source code lines around a specific location or the current execution point.
-  Use to see the code context without switching to the IDE. Shows line numbers and indicates which lines have breakpoints.
+  Read numbered source lines and breakpoints around a file/line or the paused location.
 annotations:
   {
     "destructiveHint": false,
@@ -555,7 +535,7 @@ inputSchema:
   {
     "properties": {
       "file_path": {
-        "description": "Absolute path to the source file. Files inside JAR/ZIP archives are supported with the '!/' separator, e.g. '/path/to/lib-sources.jar!/com/example/Foo.kt' (the IDE's 'Copy Absolute Path' format for library sources). If not provided, uses current debug position.",
+        "description": "Absolute source path. Use !/ inside JAR/ZIP archives.",
         "type": "string"
       },
       "line": {
@@ -565,22 +545,22 @@ inputSchema:
       },
       "lines_after": {
         "default": 5,
-        "description": "Number of source lines to include after the target line. Use larger values to see more of the upcoming code.",
+        "description": "Lines after target.",
         "minimum": 0,
         "type": "integer"
       },
       "lines_before": {
         "default": 5,
-        "description": "Number of source lines to include before the target line. Use larger values when you need more context to understand the code flow.",
+        "description": "Lines before target.",
         "minimum": 0,
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -592,8 +572,7 @@ outputSchema:
 
 ## get_stack_trace
 description:
-  Returns the call stack showing how execution reached the current point.
-  Use to understand the sequence of function calls. Each frame includes file, line, class, and method information.
+  Inspect a paused call stack, top frame first. Set max_frames for a shorter trace.
 annotations:
   {
     "destructiveHint": false,
@@ -605,6 +584,10 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Omit defaults and redundant frame text.",
+        "type": "boolean"
+      },
       "max_frames": {
         "default": 50,
         "description": "Maximum number of frames to return",
@@ -613,11 +596,11 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -628,11 +611,9 @@ outputSchema:
   {
     "properties": {
       "frames": {
-        "description": "Stack frames from current (0) to oldest",
         "items": {
           "properties": {
             "className": {
-              "description": "Fully qualified class name",
               "type": [
                 "string",
                 "null"
@@ -650,11 +631,9 @@ outputSchema:
               "type": "integer"
             },
             "isCurrent": {
-              "description": "True if this is the current frame",
               "type": "boolean"
             },
             "isLibrary": {
-              "description": "True if this frame is in library code",
               "type": "boolean"
             },
             "line": {
@@ -665,7 +644,6 @@ outputSchema:
               ]
             },
             "methodName": {
-              "description": "Method or function name",
               "type": [
                 "string",
                 "null"
@@ -677,11 +655,9 @@ outputSchema:
         "type": "array"
       },
       "sessionId": {
-        "description": "Debug session ID",
         "type": "string"
       },
       "threadId": {
-        "description": "Thread ID or name",
         "type": [
           "string",
           "null"
@@ -702,8 +678,7 @@ outputSchema:
 
 ## get_variables
 description:
-  Returns all variables visible in the current (or specified) stack frame.
-  Use to inspect local variables, parameters, and accessible fields. For complex objects, use evaluate_expression to see their contents.
+  Read paused frame variables. Page until fewer than limit return. Use evaluate_expression for object contents.
 annotations:
   {
     "destructiveHint": false,
@@ -715,18 +690,38 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Omit optional defaults.",
+        "type": "boolean"
+      },
       "frame_index": {
         "default": 0,
         "description": "Stack frame index (0 = current frame)",
         "minimum": 0,
         "type": "integer"
       },
+      "limit": {
+        "description": "Page size. Omit for all.",
+        "maximum": 500,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "name": {
+        "description": "Exact variable name.",
+        "type": "string"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip.",
+        "minimum": 0,
+        "type": "integer"
+      },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -737,7 +732,6 @@ outputSchema:
   {
     "properties": {
       "frameIndex": {
-        "description": "Stack frame index that variables were retrieved from",
         "type": "integer"
       },
       "scope": {
@@ -748,27 +742,21 @@ outputSchema:
         ]
       },
       "sessionId": {
-        "description": "Debug session ID",
         "type": "string"
       },
       "variables": {
-        "description": "List of variables visible in the stack frame",
         "items": {
           "properties": {
             "hasChildren": {
-              "description": "True if this variable has child properties",
               "type": "boolean"
             },
             "name": {
-              "description": "Variable name",
               "type": "string"
             },
             "type": {
-              "description": "Variable type name",
               "type": "string"
             },
             "value": {
-              "description": "String representation of the value",
               "type": "string"
             }
           },
@@ -793,10 +781,7 @@ outputSchema:
 
 ## jump_to_line
 description:
-  Moves the paused execution point to another line WITHOUT running the code in between (also known as Set Next Statement, Jump to Cursor, or Set Execution Point). Unlike run_to_line, skipped lines never execute, and jumping to an earlier line executes it again. Confirmed success leaves the session paused at the new line.
-  Use to retry a block after fixing a value with set_variable, or to skip a call that crashes or has side effects, without restarting the session.
-  Works only inside the current function of the thread that paused (its top stack frame, regardless of select_stack_frame). Confirmed support is Python on the pydevd backend. Backends without a supported jump entry point return an error. If completion cannot be verified (including Python debugpy), returns isError: true with status: completion_unverified, without claiming success or a new state. Do not automatically retry: inspect the requested session first; a matching line alone does not prove same-thread completion. Status inspection is observational and cannot establish the original thread identity.
-  Skipped code leaves variables stale or unassigned (Python 3.12+ sets unassigned locals to None), jumping back re-runs side effects, and skipped 'finally' blocks or 'with' exits do not run. Python refuses jumps into a 'for' loop body or an 'except' block, and a thread stopped right after step_out or a step past a 'return' must step once more before it can jump. A target line without code (blank or comment) lands on the next line that has code.
+  Move the paused thread's top frame within its current function without executing intervening lines (Python pydevd only). Skips cleanup and assignments or repeats side effects. Blank lines advance to code. Cannot enter for/except blocks. After step_out or return, step again first. On completion_unverified (including debugpy), inspect the session and never auto-retry. Line alone cannot confirm thread identity.
 annotations:
   {
     "destructiveHint": true,
@@ -818,11 +803,11 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -837,8 +822,7 @@ outputSchema:
 
 ## list_android_processes
 description:
-  Lists running Android processes visible to the IDE debugger, with device serial, PID, process name and attachment state.
-  Use process_name or process_id and device_serial with attach_android_debugger to attach to a running Android app without installing or launching it or opening the process chooser. Requires the Android plugin and a connected Android device or emulator.
+  List Android devices, processes and attachment state for attach_android_debugger. Requires the Android plugin and a connected device or emulator.
 annotations:
   {
     "destructiveHint": false,
@@ -855,7 +839,7 @@ inputSchema:
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -867,8 +851,7 @@ outputSchema:
 
 ## list_breakpoints
 description:
-  Lists all breakpoints in the project with their locations, conditions, and states.
-  Use to discover breakpoint IDs for removal, or to verify breakpoints are configured correctly before debugging.
+  Find breakpoint IDs, locations, policies, conditions and logpoints. Counts cover all matches before paging.
 annotations:
   {
     "destructiveHint": false,
@@ -880,8 +863,28 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Omit defaults. A sharedFile replaces identical file paths on this page.",
+        "type": "boolean"
+      },
+      "file_path": {
+        "description": "Exact file returned by this tool.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Page size. Omit for all.",
+        "maximum": 500,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip.",
+        "minimum": 0,
+        "type": "integer"
+      },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -893,8 +896,7 @@ outputSchema:
 
 ## list_debug_sessions
 description:
-  Lists all active debug sessions with their IDs, names, and states.
-  Use to discover session IDs when multiple debug sessions are running, or to check which session is current.
+  List active debug sessions, IDs, states and current selection.
 annotations:
   {
     "destructiveHint": false,
@@ -907,7 +909,7 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -919,8 +921,7 @@ outputSchema:
 
 ## list_run_configurations
 description:
-  Lists all available run/debug configurations in the project.
-  Use this first to discover which configurations can be debugged before calling start_debug_session.
+  Discover run configurations and which support debugging. Page until fewer than limit return.
 annotations:
   {
     "destructiveHint": false,
@@ -932,8 +933,24 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Omit descriptions and optional defaults.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Page size. Omit for all.",
+        "maximum": 500,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip.",
+        "minimum": 0,
+        "type": "integer"
+      },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -945,7 +962,7 @@ outputSchema:
 
 ## list_run_sessions
 description:
-  Lists ordinary Run executions observed by this plugin, including starting, running, stopping, failed_start, terminated and unavailable records. IDs start with run: and cannot be used with Debug tools. Metadata is limited to 128 sessions per project; oldest finished records are evicted first. Console history remains owned by the IDE; closing/reusing tabs or clearing/cyclic history can remove it. Read and stop operations never fall back to another session.
+  List up to 128 observed ordinary Run sessions with lifecycle states. Old finished records and IDE console history can expire. Debug tools reject run: IDs.
 annotations:
   {
     "destructiveHint": false,
@@ -958,7 +975,7 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -970,8 +987,7 @@ outputSchema:
 
 ## list_threads
 description:
-  Lists all threads in the debugged process with their states.
-  Use in multi-threaded applications to see which threads exist and which is currently selected.
+  List paused session threads and current selection. Page until fewer than limit return.
 annotations:
   {
     "destructiveHint": false,
@@ -983,12 +999,28 @@ annotations:
 inputSchema:
   {
     "properties": {
+      "compact": {
+        "description": "Omit optional defaults.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Page size. Omit for all.",
+        "maximum": 500,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip.",
+        "minimum": 0,
+        "type": "integer"
+      },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1000,8 +1032,7 @@ outputSchema:
 
 ## pause_execution
 description:
-  Pauses a running debug session at its current execution point.
-  Use when you need to inspect state during execution. After pausing, use get_debug_session_status to see the current location.
+  Pause a running session. Use wait_for_pause to inspect the stop.
 annotations:
   {
     "destructiveHint": false,
@@ -1014,11 +1045,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1030,8 +1061,7 @@ outputSchema:
 
 ## remove_breakpoint
 description:
-  Removes a breakpoint by its ID.
-  Use list_breakpoints first to find the breakpoint ID. This operation is idempotent.
+  Remove by ID from list_breakpoints or set_breakpoint. Idempotent.
 annotations:
   {
     "destructiveHint": true,
@@ -1048,7 +1078,7 @@ inputSchema:
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -1062,8 +1092,7 @@ outputSchema:
 
 ## resume_execution
 description:
-  Resumes program execution from a paused state.
-  Execution continues until the next breakpoint, exception, or program completion. Use get_debug_session_status afterward to see where execution stopped.
+  Resume a paused session. Use wait_for_pause for the next stop.
 annotations:
   {
     "destructiveHint": false,
@@ -1076,11 +1105,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1092,8 +1121,7 @@ outputSchema:
 
 ## run_to_line
 description:
-  Continues execution until reaching a specific line in a file.
-  Use as a shortcut instead of setting a temporary breakpoint. Execution may stop earlier if another breakpoint is hit.
+  Run to a source line, stopping earlier if another breakpoint fires.
 annotations:
   {
     "destructiveHint": false,
@@ -1106,7 +1134,7 @@ inputSchema:
   {
     "properties": {
       "file_path": {
-        "description": "Absolute path to the source file. Files inside JAR/ZIP archives are supported with the '!/' separator, e.g. '/path/to/lib-sources.jar!/com/example/Foo.kt' (the IDE's 'Copy Absolute Path' format for library sources).",
+        "description": "Absolute source path. Use !/ inside JAR/ZIP archives.",
         "type": "string"
       },
       "line": {
@@ -1115,11 +1143,11 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1134,8 +1162,7 @@ outputSchema:
 
 ## select_stack_frame
 description:
-  Changes the current stack frame context for variable inspection and expression evaluation.
-  Use to inspect variables in a caller's scope. Frame 0 is the current function; higher indices are callers.
+  Select a paused frame for inspection and evaluation. Higher indices are callers.
 annotations:
   {
     "destructiveHint": false,
@@ -1153,11 +1180,11 @@ inputSchema:
         "type": "integer"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1171,8 +1198,7 @@ outputSchema:
 
 ## set_breakpoint
 description:
-  Sets a breakpoint at a specific file and line number, optionally with conditions or logging.
-  Use to pause execution at specific code locations. Execution will stop when the breakpoint is hit (unless using log-only mode with suspend_policy='none').
+  Set a line breakpoint. For a non-stopping logpoint set log_message and suspend_policy='none'.
 annotations:
   {
     "destructiveHint": false,
@@ -1185,7 +1211,7 @@ inputSchema:
   {
     "properties": {
       "condition": {
-        "description": "Boolean expression that must evaluate to true for the breakpoint to pause execution. Uses the target language syntax (e.g., 'count > 10', 'name.equals(\"test\")'). Evaluated each time the line is reached.",
+        "description": "Target-language predicate evaluated on each hit.",
         "type": "string"
       },
       "enabled": {
@@ -1203,16 +1229,16 @@ inputSchema:
         "type": "integer"
       },
       "log_message": {
-        "description": "Message to log when breakpoint is hit (tracepoint). Use {expression} syntax to include evaluated values (e.g., 'x={x}, y={y}'). When set with suspend_policy='none', creates a non-stopping logpoint.",
+        "description": "Log text with {expression} substitutions, e.g. x={x}.",
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "suspend_policy": {
         "default": "all",
-        "description": "Thread suspend policy: 'all' suspends all threads (default), 'thread' suspends only the current thread, 'none' logs without stopping (use with log_message for logpoints)",
+        "description": "Suspend all threads, only this thread, or none.",
         "enum": [
           "all",
           "thread",
@@ -1237,10 +1263,7 @@ outputSchema:
 
 ## set_variable
 description:
-  Changes the value of a variable during debugging.
-  Use to test different values or fix incorrect state. Supports primitives, strings, and simple expressions. This modifies the running program's state.
-  
-  **Language limitations:** Native debuggers (LLDB/GDB) used for Rust, C++, and Go have limited support for modifying complex types like strings, collections, or heap-allocated values. Works best in languages with full debug support (Java, Kotlin, Python, JavaScript).
+  Modify a paused variable using an expression. Safety settings apply. Native debuggers may reject complex types.
 annotations:
   {
     "destructiveHint": true,
@@ -1253,15 +1276,15 @@ inputSchema:
   {
     "properties": {
       "new_value": {
-        "description": "New value as a string expression. For primitives: '42', '3.14', 'true'. For strings: '\"hello\"' (with quotes). For null: 'null'. Can also be an expression that evaluates to the target type.",
+        "description": "Expression matching the target type. Quote string literals.",
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       },
       "variable_name": {
@@ -1280,8 +1303,7 @@ outputSchema:
 
 ## start_debug_session
 description:
-  Starts a new debug session for a specified run configuration and returns the session ID.
-  Use this to begin debugging. Call list_run_configurations first to discover available configurations.
+  Debug a configuration from list_run_configurations. Use wait_for_pause even if startup is pending.
 annotations:
   {
     "destructiveHint": false,
@@ -1298,7 +1320,7 @@ inputSchema:
         "type": "string"
       },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       }
     },
@@ -1312,8 +1334,7 @@ outputSchema:
 
 ## step_into
 description:
-  Steps into the function call on the current line, entering the function body.
-  Use when you need to debug inside a function. If no function call exists on the current line, behaves like step_over.
+  Step into a call or step over if none. Use wait_for_pause afterward.
 annotations:
   {
     "destructiveHint": false,
@@ -1326,11 +1347,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1342,8 +1363,7 @@ outputSchema:
 
 ## step_out
 description:
-  Continues execution until the current function returns, then pauses at the caller.
-  Use to exit a function you've stepped into without stepping through every remaining line.
+  Run to the caller. Use wait_for_pause afterward.
 annotations:
   {
     "destructiveHint": false,
@@ -1356,11 +1376,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1372,8 +1392,7 @@ outputSchema:
 
 ## step_over
 description:
-  Executes the current line and stops at the next line, without entering function calls.
-  Use for line-by-line debugging when you don't need to inspect function internals. Check get_debug_session_status for the new location.
+  Step past the current line without entering calls. Use wait_for_pause afterward.
 annotations:
   {
     "destructiveHint": false,
@@ -1386,11 +1405,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1402,8 +1421,7 @@ outputSchema:
 
 ## stop_debug_session
 description:
-  Terminates a debug session, stopping the debugged process.
-  Use to end a debugging session. This is a destructive operation that cannot be undone.
+  Stop or detach a debug session. May irreversibly terminate the process.
 annotations:
   {
     "destructiveHint": true,
@@ -1416,11 +1434,11 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. Uses current session if omitted.",
+        "description": "Defaults to current session.",
         "type": "string"
       }
     },
@@ -1432,7 +1450,7 @@ outputSchema:
 
 ## stop_run_session
 description:
-  Requests termination of only the exact ordinary Run session_id. Requires a run: ID; rejects Debug IDs. Does not search by name, PID or focused tab. Sessions without a live handler return not_running. A stopping response is a request, not confirmation of process exit; inspect list_run_sessions for completion.
+  Request termination of an exact run: ID only. Check list_run_sessions to confirm exit. No live handler returns not_running.
 annotations:
   {
     "destructiveHint": false,
@@ -1445,7 +1463,7 @@ inputSchema:
   {
     "properties": {
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
@@ -1463,11 +1481,7 @@ outputSchema:
 
 ## wait_for_pause
 description:
-  Waits for a debug session to pause (breakpoint hit, exception, or manual pause). Returns the full session status when paused, equivalent to calling get_debug_session_status.
-  Use after resume_execution, start_debug_session, or any execution control tool to avoid manual polling.
-  The timeout parameter is required and specifies the maximum wait time in seconds.
-  If session_id is omitted and no session exists yet (e.g., right after start_debug_session), the tool will wait for a session to appear before waiting for it to pause. This means you can call start_debug_session followed by wait_for_pause without needing to poll for the session ID.
-  Optionally filter by breakpoint_ids to only return when specific breakpoints are hit — non-matching breakpoint pauses are auto-resumed.
+  Wait after start, resume or step. Returns status on pause, timeout or session stop. Filtering by breakpoint_ids may resume execution.
 annotations:
   {
     "destructiveHint": false,
@@ -1480,22 +1494,26 @@ inputSchema:
   {
     "properties": {
       "breakpoint_ids": {
-        "description": "If set, only complete when one of these breakpoints is hit. Non-matching breakpoint pauses are auto-resumed. Pauses where no breakpoint is detected at the current location (e.g., exceptions, manual pauses) return immediately. Note: detection uses file/line heuristics and may not distinguish all pause causes perfectly.",
+        "description": "Auto-resume other detected breakpoint hits. Unmatched pause causes return immediately. File/line detection is heuristic.",
         "items": {
           "type": "string"
         },
         "type": "array"
       },
+      "compact": {
+        "description": "Return pause location and reason without locals, source or stack.",
+        "type": "boolean"
+      },
       "project_path": {
-        "description": "Absolute path to the project root. Required when multiple projects are open, optional otherwise.",
+        "description": "Absolute project root. Required with multiple projects.",
         "type": "string"
       },
       "session_id": {
-        "description": "Debug session ID. If omitted, uses the current session. If no session exists yet, waits for one to appear (useful right after start_debug_session).",
+        "description": "Defaults to current session or waits for one to start.",
         "type": "string"
       },
       "timeout": {
-        "description": "Maximum wait time in seconds. Must be positive.",
+        "description": "Wait in seconds.",
         "minimum": 1,
         "type": "integer"
       }
@@ -1545,7 +1563,6 @@ outputSchema:
         ]
       },
       "currentLocation": {
-        "description": "Current execution location",
         "properties": {
           "className": {
             "type": [
@@ -1572,7 +1589,6 @@ outputSchema:
         ]
       },
       "currentThread": {
-        "description": "The thread the debugger is currently focused on",
         "properties": {
           "frameCount": {
             "type": [
@@ -1605,11 +1621,9 @@ outputSchema:
         ]
       },
       "message": {
-        "description": "Human-readable description of the wait outcome",
         "type": "string"
       },
       "name": {
-        "description": "Debug session display name",
         "type": "string"
       },
       "pausedReason": {
@@ -1620,18 +1634,15 @@ outputSchema:
         ]
       },
       "sessionId": {
-        "description": "Debug session ID",
         "type": "string"
       },
       "sourceContext": {
-        "description": "Source code around the current execution point",
         "type": [
           "object",
           "null"
         ]
       },
       "stackSummary": {
-        "description": "Stack trace summary",
         "items": {
           "properties": {
             "className": {
@@ -1671,7 +1682,6 @@ outputSchema:
         "type": "string"
       },
       "threadCount": {
-        "description": "Number of threads reported for the session",
         "type": "integer"
       },
       "totalStackDepth": {
@@ -1679,7 +1689,6 @@ outputSchema:
         "type": "integer"
       },
       "variables": {
-        "description": "Variables visible in current stack frame",
         "items": {
           "properties": {
             "hasChildren": {

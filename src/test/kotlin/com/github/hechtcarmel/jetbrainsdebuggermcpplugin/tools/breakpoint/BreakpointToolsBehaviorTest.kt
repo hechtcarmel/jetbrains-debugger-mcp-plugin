@@ -216,6 +216,47 @@ class BreakpointToolsBehaviorTest : McpHttpTestCase() {
         assertTrue(entry["file"]!!.jsonPrimitive.content.endsWith("Sample.java"))
     }
 
+    fun `test compact pages preserve identity conditions disabled state and counts over HTTP`() {
+        assertSucceeded(setBreakpoint(""","condition":"i == 7","enabled":false""", line = 5))
+        assertSucceeded(setBreakpoint(line = 7))
+        val full = payload(callTool("list_breakpoints", """{"file_path":"$javaFile"}"""))
+        val originals = full["breakpoints"]!!.jsonArray
+        assertEquals(2, originals.size)
+        val settings = McpSettings.getInstance()
+        val previous = settings.compactResults
+        try {
+            settings.compactResults = true
+            for (offset in 0..1) {
+                val response = callTool("list_breakpoints", """{"file_path":"$javaFile","offset":$offset,"limit":1}""")
+                assertSucceeded(response)
+                val page = payload(response)
+                assertEquals(page, json.parseToJsonElement(response["content"]!!.jsonArray.single().jsonObject["text"]!!.jsonPrimitive.content))
+                assertEquals("2", page["totalCount"].toString())
+                assertEquals("1", page["enabledCount"].toString())
+                val item = page["breakpoints"]!!.jsonArray.single().jsonObject
+                val original = originals[offset].jsonObject
+                for (field in listOf("id", "type", "file", "line", "enabled", "suspendPolicy")) {
+                    assertEquals(original[field], item[field])
+                }
+                if (original["line"].toString() == "5") assertEquals("i == 7", item["condition"]!!.jsonPrimitive.content)
+                assertTrue("hitCount" in original)
+                assertFalse("hitCount" in item)
+                assertFalse("caught" in item)
+            }
+            assertEquals(full, payload(callTool("list_breakpoints", """{"compact":false,"file_path":"$javaFile"}""")))
+            val empty = payload(callTool("list_breakpoints", """{"offset":2147483647,"limit":500}"""))
+            assertTrue(empty["breakpoints"]!!.jsonArray.isEmpty())
+        } finally {
+            settings.compactResults = previous
+        }
+    }
+
+    fun `test invalid pagination and compact mode return tool errors`() {
+        for (args in listOf("""{"limit":0}""", """{"limit":501}""", """{"offset":-1}""", """{"compact":"true"}""")) {
+            assertEquals("true", callTool("list_breakpoints", args)["isError"].toString())
+        }
+    }
+
     fun `test list_breakpoints reports nothing for a file with no breakpoints`() {
         val listed = payload(callTool("list_breakpoints", "{}"))["breakpoints"]!!.jsonArray
             .filter { it.jsonObject["file"]!!.jsonPrimitive.content.endsWith("Sample.java") }

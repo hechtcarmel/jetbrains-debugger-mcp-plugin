@@ -20,10 +20,7 @@ class RunToLineTool : AbstractMcpTool() {
 
     override val name = "run_to_line"
 
-    override val description = """
-        Continues execution until reaching a specific line in a file.
-        Use as a shortcut instead of setting a temporary breakpoint. Execution may stop earlier if another breakpoint is hit.
-    """.trimIndent()
+    override val description = "Run to a source line, stopping earlier if another breakpoint fires."
 
     override val annotations = ToolAnnotationPresets.mutable("Run to Line")
 
@@ -34,7 +31,7 @@ class RunToLineTool : AbstractMcpTool() {
             put(propName, propSchema)
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
-            put("file_path", stringProperty("Absolute path to the source file. Files inside JAR/ZIP archives are supported with the '!/' separator, e.g. '/path/to/lib-sources.jar!/com/example/Foo.kt' (the IDE's 'Copy Absolute Path' format for library sources)."))
+            put("file_path", stringProperty("Absolute source path. Use !/ inside JAR/ZIP archives."))
             put("line", integerProperty("Target line number (1-based). Execution will pause when this line is about to execute. The line must be reachable from the current execution path.", minimum = 1))
         }
         putJsonArray("required") {

@@ -31,11 +31,13 @@ object FrameVariablesCollector {
         frame: XStackFrame,
         childrenTimeoutMs: Long = CHILDREN_TIMEOUT_MS,
         presentationTimeoutMs: Long = PRESENTATION_TIMEOUT_MS,
-        placeholderTexts: Set<String> = VariablePresentationUtils.defaultPlaceholderTexts()
+        placeholderTexts: Set<String> = VariablePresentationUtils.defaultPlaceholderTexts(),
+        select: (List<Pair<String, XValue>>) -> List<Pair<String, XValue>> = { it }
     ): List<VariableInfo> {
         val children = collectChildren(frame, childrenTimeoutMs) ?: return emptyList()
         return coroutineScope {
-            children.map { (name, value) ->
+            // Filter and page before asking the debuggee for potentially expensive presentations.
+            select(children).map { (name, value) ->
                 async {
                     // A single broken value (e.g. backend disposed mid-collection) must not
                     // cancel the sibling collections; degrade that one entry instead.

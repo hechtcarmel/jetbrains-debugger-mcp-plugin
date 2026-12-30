@@ -9,6 +9,17 @@ import org.junit.Test
 class McpSettingsStateTest {
 
     @Test
+    fun `compact results require opt-in and survive settings reload`() {
+        val settings = McpSettings()
+        assertEquals(false, settings.compactResults)
+        settings.compactResults = true
+        val xml = com.intellij.util.xmlb.XmlSerializer.serialize(settings.state)
+        val restored = McpSettings()
+        restored.loadState(com.intellij.util.xmlb.XmlSerializer.deserialize(xml, McpSettings.State::class.java))
+        assertEquals(true, restored.compactResults)
+    }
+
+    @Test
     fun `disabled tools survive state serialization and default to enabled`() {
         val settings = McpSettings()
         assertEquals(emptySet<String>(), settings.disabledTools)

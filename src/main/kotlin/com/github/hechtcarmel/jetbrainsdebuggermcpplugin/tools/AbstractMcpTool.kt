@@ -1,6 +1,8 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools
 
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.settings.McpSettings
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.StableObjectIds
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ToolArguments
 import com.intellij.openapi.application.EDT
 import com.intellij.openapi.project.Project
 import com.intellij.xdebugger.XDebugSession
@@ -69,6 +71,12 @@ abstract class AbstractMcpTool : McpTool {
         prettyPrint = false
     }
 
+    // Only used by tools advertising compact. Preserve required defaults via @EncodeDefault.
+    protected val compactJson by lazy { Json(json) { encodeDefaults = false } }
+
+    protected fun compactRequested(arguments: JsonObject): Boolean =
+        ToolArguments.optionalBoolean(arguments, "compact", McpSettings.getInstance().compactResults)
+
     companion object {
         /**
          * Creates the `project_path` property definition for tool input schemas.
@@ -82,7 +90,7 @@ abstract class AbstractMcpTool : McpTool {
         fun projectPathProperty(): Pair<String, JsonObject> {
             return "project_path" to buildJsonObject {
                 put("type", "string")
-                put("description", "Absolute path to the project root. Required when multiple projects are open, optional otherwise.")
+                put("description", "Absolute project root. Required with multiple projects.")
             }
         }
 
@@ -97,7 +105,7 @@ abstract class AbstractMcpTool : McpTool {
         fun sessionIdProperty(): Pair<String, JsonObject> {
             return "session_id" to buildJsonObject {
                 put("type", "string")
-                put("description", "Debug session ID. Uses current session if omitted.")
+                put("description", "Defaults to current session.")
             }
         }
 
@@ -379,8 +387,8 @@ abstract class AbstractMcpTool : McpTool {
      * @param data The data to serialize (must be @Serializable)
      * @return A [CallToolResult] with JSON content, optional structuredContent, and `isError = false`
      */
-    protected inline fun <reified T> createJsonResult(data: T): CallToolResult {
-        val jsonText = json.encodeToString(data)
+    protected inline fun <reified T> createJsonResult(data: T, compact: Boolean = false): CallToolResult {
+        val jsonText = (if (compact) compactJson else json).encodeToString(data)
         val jsonElement = json.parseToJsonElement(jsonText)
         val structuredContent = jsonElement as? JsonObject
         return CallToolResult(

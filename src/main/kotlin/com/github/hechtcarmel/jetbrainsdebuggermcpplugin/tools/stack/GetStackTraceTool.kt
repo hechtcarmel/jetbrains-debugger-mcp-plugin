@@ -24,18 +24,15 @@ class GetStackTraceTool : AbstractMcpTool() {
 
     override val name = "get_stack_trace"
 
-    override val description = """
-        Returns the call stack showing how execution reached the current point.
-        Use to understand the sequence of function calls. Each frame includes file, line, class, and method information.
-    """.trimIndent()
+    override val description = "Inspect a paused call stack, top frame first. Set max_frames for a shorter trace."
 
     override val annotations = ToolAnnotationPresets.readOnly("Get Stack Trace")
 
     override val outputSchema: JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
-            putJsonObject("sessionId") { put("type", "string"); put("description", "Debug session ID") }
-            putJsonObject("threadId") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) }; put("description", "Thread ID or name") }
+            putJsonObject("sessionId") { put("type", "string") }
+            putJsonObject("threadId") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
             putJsonObject("frames") {
                 put("type", "array")
                 putJsonObject("items") {
@@ -44,13 +41,12 @@ class GetStackTraceTool : AbstractMcpTool() {
                         putJsonObject("index") { put("type", "integer"); put("description", "Frame index (0 = current/topmost)") }
                         putJsonObject("file") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) }; put("description", "Absolute path to source file") }
                         putJsonObject("line") { putJsonArray("type") { add(JsonPrimitive("integer")); add(JsonPrimitive("null")) }; put("description", "Line number (1-based)") }
-                        putJsonObject("className") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) }; put("description", "Fully qualified class name") }
-                        putJsonObject("methodName") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) }; put("description", "Method or function name") }
-                        putJsonObject("isCurrent") { put("type", "boolean"); put("description", "True if this is the current frame") }
-                        putJsonObject("isLibrary") { put("type", "boolean"); put("description", "True if this frame is in library code") }
+                        putJsonObject("className") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
+                        putJsonObject("methodName") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
+                        putJsonObject("isCurrent") { put("type", "boolean") }
+                        putJsonObject("isLibrary") { put("type", "boolean") }
                     }
                 }
-                put("description", "Stack frames from current (0) to oldest")
             }
             putJsonObject("totalFrames") { put("type", "integer"); put("description", "Total number of frames returned") }
         }
@@ -62,6 +58,7 @@ class GetStackTraceTool : AbstractMcpTool() {
         putJsonObject("properties") {
             val (propName, propSchema) = projectPathProperty()
             put(propName, propSchema)
+            put("compact", booleanProperty("Omit defaults and redundant frame text."))
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
             put("max_frames", integerProperty("Maximum number of frames to return", default = 50, minimum = 1, maximum = 200))
@@ -71,6 +68,7 @@ class GetStackTraceTool : AbstractMcpTool() {
     }
 
     override suspend fun doExecute(project: Project, arguments: JsonObject): CallToolResult {
+        val compact = compactRequested(arguments)
         val sessionId = ToolArguments.optionalString(arguments, "session_id")
         val maxFrames = ToolArguments.optionalInt(arguments, "max_frames", default = 50, min = 1, max = 200)
 
@@ -83,17 +81,17 @@ class GetStackTraceTool : AbstractMcpTool() {
             ?: return createErrorResult("No execution stack available")
 
         val xFrames = StackFrameUtils.collectStackFrames(executionStack, maxFrames)
-        val frames = xFrames.mapIndexed { index, frame -> createFrameInfo(frame, index) }
+        val frames = xFrames.mapIndexed { index, frame -> createFrameInfo(frame, index, compact) }
 
         return createJsonResult(StackTraceResult(
             sessionId = getSessionId(session),
             threadId = executionStack.displayName,
             frames = frames,
             totalFrames = frames.size
-        ))
+        ), compact)
     }
 
-    private fun createFrameInfo(frame: XStackFrame, index: Int): StackFrameInfo {
+    private fun createFrameInfo(frame: XStackFrame, index: Int, compact: Boolean): StackFrameInfo {
         val position = frame.sourcePosition
         val path = position?.file?.path
 
@@ -105,7 +103,7 @@ class GetStackTraceTool : AbstractMcpTool() {
             methodName = StackFrameUtils.extractMethodName(frame),
             isCurrent = index == 0,
             isLibrary = StackFrameUtils.isLibraryPath(path),
-            presentation = StackFrameUtils.formatPresentation(frame).take(150)
+            presentation = if (compact && path != null) null else StackFrameUtils.formatPresentation(frame).take(150)
         )
     }
 }

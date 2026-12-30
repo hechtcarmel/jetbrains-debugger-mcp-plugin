@@ -3,11 +3,16 @@ package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.breakpoint
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.AbstractMcpTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.ToolAnnotationPresets
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models.BreakpointInfo
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ResultPage
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ResultPage.Companion.pageProperties
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.StableObjectIds
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ToolArguments
 import com.intellij.openapi.project.Project
 import com.intellij.xdebugger.breakpoints.XBreakpoint
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -22,10 +27,7 @@ class ListBreakpointsTool : AbstractMcpTool() {
 
     override val name = "list_breakpoints"
 
-    override val description = """
-        Lists all breakpoints in the project with their locations, conditions, and states.
-        Use to discover breakpoint IDs for removal, or to verify breakpoints are configured correctly before debugging.
-    """.trimIndent()
+    override val description = "Find breakpoint IDs, locations, policies, conditions and logpoints. Counts cover all matches before paging."
 
     override val annotations = ToolAnnotationPresets.readOnly("List Breakpoints")
 
@@ -34,24 +36,29 @@ class ListBreakpointsTool : AbstractMcpTool() {
         putJsonObject("properties") {
             val (propName, propSchema) = projectPathProperty()
             put(propName, propSchema)
+            put("compact", booleanProperty("Omit defaults. A sharedFile replaces identical file paths on this page."))
+            pageProperties()
+            put("file_path", stringProperty("Exact file returned by this tool."))
         }
         put("required", buildJsonArray { })
         put("additionalProperties", false)
     }
 
     override suspend fun doExecute(project: Project, arguments: JsonObject): CallToolResult {
+        val compact = compactRequested(arguments)
+        val page = ResultPage(arguments)
+        val file = ToolArguments.optionalString(arguments, "file_path")
         val breakpointManager = getDebuggerManager(project).breakpointManager
-        val allBreakpoints = breakpointManager.allBreakpoints
-
-        val breakpointInfos = allBreakpoints.map { breakpoint ->
-            createBreakpointInfo(breakpoint)
+        val matches = breakpointManager.allBreakpoints.filter {
+            file == null || (it as? XLineBreakpoint<*>)?.fileUrl?.removePrefix("file://") == file
         }
 
-        return createJsonResult(BreakpointListResult(
-            breakpoints = breakpointInfos,
-            totalCount = breakpointInfos.size,
-            enabledCount = breakpointInfos.count { it.enabled }
-        ))
+        val result = BreakpointListResult(
+            breakpoints = page.select(matches).map(::createBreakpointInfo),
+            totalCount = matches.size,
+            enabledCount = matches.count { it.isEnabled }
+        )
+        return createJsonResult(if (compact) result.compact() else result, compact)
     }
 
     private fun createBreakpointInfo(breakpoint: XBreakpoint<*>): BreakpointInfo {
@@ -80,9 +87,19 @@ class ListBreakpointsTool : AbstractMcpTool() {
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BreakpointListResult(
     val breakpoints: List<BreakpointInfo>,
     val totalCount: Int,
-    val enabledCount: Int
-)
+    val enabledCount: Int,
+    // Keep the new key absent in legacy replies, even with encodeDefaults enabled.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sharedFile: String? = null
+) {
+    internal fun compact(): BreakpointListResult {
+        if (breakpoints.size < 2) return this
+        val file = breakpoints.first().file ?: return this
+        if (breakpoints.any { it.file != file }) return this
+        return copy(breakpoints = breakpoints.map { it.copy(file = null) }, sharedFile = file)
+    }
+}

@@ -10,10 +10,7 @@ class PauseTool : AbstractExecutionControlTool() {
 
     override val name = "pause_execution"
 
-    override val description = """
-        Pauses a running debug session at its current execution point.
-        Use when you need to inspect state during execution. After pausing, use get_debug_session_status to see the current location.
-    """.trimIndent()
+    override val description = "Pause a running session. Use wait_for_pause to inspect the stop."
 
     override val annotations = ToolAnnotationPresets.idempotentMutable("Pause Execution")
 

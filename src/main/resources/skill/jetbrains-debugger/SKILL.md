@@ -73,9 +73,9 @@ is bounded to 128 records per project; see the tool reference for lifecycle limi
 
 1. **Set breakpoints BEFORE starting the session.** Breakpoints can be set without an active session. Setting them first ensures the program pauses where you need it.
 
-2. **After `resume_execution` or any step command, use `wait_for_pause` to block until the session pauses.** It returns the full session status (variables, stack, source, location) when the pause occurs — no polling needed. Step/resume commands return immediately with `newState: "running"` and do NOT wait for the program to pause.
+2. **After `resume_execution` or any step command, use `wait_for_pause` to block until the session pauses.** When advertised, use `compact:true` for repeated steps if you only need location and reason. Use `compact:false` when you need variables, stack and source in the same reply. Step/resume commands return immediately with `newState: "running"` and do NOT wait for the program to pause.
 
-3. **Use `get_debug_session_status` to re-inspect state without waiting.** It returns variables, stack trace, source context, and current location in ONE call. Do NOT call `get_variables`, `get_stack_trace`, and `get_source_context` separately unless you need specific parameters (e.g., a different frame index or more context lines).
+3. **Use `get_debug_session_status` to re-inspect state without waiting.** Full mode returns variables, stack trace, source context and current location in one call. For one local use `get_variables(name="total", compact=true)` if supported. In compact breakpoint lists use `item.file ?? result.sharedFile`. Do NOT call `get_variables`, `get_stack_trace`, and `get_source_context` separately unless you need specific parameters (e.g., a different frame index or more context lines).
 
 4. **Line numbers are 1-based.** When setting breakpoints or using `run_to_line` / `jump_to_line`, use the line numbers as they appear in the editor (starting from 1).
 

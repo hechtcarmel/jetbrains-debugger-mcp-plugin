@@ -22,10 +22,7 @@ class StopDebugSessionTool : AbstractMcpTool() {
 
     override val name = "stop_debug_session"
 
-    override val description = """
-        Terminates a debug session, stopping the debugged process.
-        Use to end a debugging session. This is a destructive operation that cannot be undone.
-    """.trimIndent()
+    override val description = "Stop or detach a debug session. May irreversibly terminate the process."
 
     override val annotations = ToolAnnotationPresets.mutable("Stop Debug Session", destructive = true)
 

@@ -1,5 +1,7 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,12 +9,13 @@ import kotlinx.serialization.Serializable
  *
  * Returned by get_variables tool.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class VariableInfo(
     val name: String,
     val value: String,
     val type: String,
-    val hasChildren: Boolean = false,
+    @EncodeDefault val hasChildren: Boolean = false,
     val scope: String? = null,
     val declaredType: String? = null,
     val isStatic: Boolean = false

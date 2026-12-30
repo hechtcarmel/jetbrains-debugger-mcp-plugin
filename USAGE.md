@@ -4,6 +4,39 @@ This document provides detailed documentation for all 30 MCP tools available in 
 
 In **Settings > Tools > Debugger MCP Server**, use **Exposed tools** to enable or disable individual tools. All are enabled by default. Disabled tools are omitted from `tools/list` and cannot be called. Changes apply to existing connections and emit a tool-list change notification; clients that cache the list may need to refresh or reconnect. Calls already in progress continue. The selection applies across projects and debugger backends; it does not detect backend capabilities automatically.
 
+## Compact inspection
+
+The default is full detail. Send `"compact":true` on any of the seven tools below, or enable
+**Settings > Tools > Debugger MCP Server > Use compact inspection results by default for all clients**.
+This applies to subsequent calls across projects in that IDE. Send `"compact":false` to override it.
+Leave the preference off for clients that assume every legacy field exists. Refresh cached tool
+definitions on upgrade. Examples elsewhere in this guide assume full mode.
+
+| Tool | What compact mode returns |
+|---|---|
+| `wait_for_pause` | Outcome and session identity. When paused, keep reason, available location, hit and current thread. Skip locals, stack and source. Filtering and automatic resume rules are unchanged. |
+| `get_debug_session_status` | Same lightweight inspection. Request individual sections with `include_variables:true`, `include_source_context:true` or a positive `max_stack_frames`. Set `source_context_lines` alongside the source flag. Full defaults remain true, true and 10. |
+| `list_breakpoints` | IDs, type, enabled state, location and available policy, conditions, logs and exception details. Read `item.file ?? result.sharedFile`. A page of two or more entries all in one file carries the exact path once. Mixed and missing paths stay per entry. `hitCount:0` in full mode is an unavailable counter. |
+| `get_variables` | Name, value, type and `hasChildren`, including false. Use `name` for exact, case-sensitive matches before rendering values. |
+| `get_stack_trace` | Same frames, dropping redundant presentation text where source is known. Keeps the fallback for unmapped frames. Use `max_frames` (1–200, default 50) to request fewer. |
+| `list_threads` | Thread IDs, names, states and current selection. |
+| `list_run_configurations` | Names, types, run/debug capabilities and available folders. Skips free-form descriptions. |
+
+Compact results omit nulls and optional defaults, including false flags such as `temporary`,
+`isStatic`, `isLibrary` and `isCurrent`. Empty optional status sections can be absent. An omitted
+section does not prove that no locals or frames exist. A full request still shows unavailable
+values and empty lists. No mode shortens identifiers or truncates variable values.
+
+### Paging
+
+`list_breakpoints`, `get_variables`, `list_threads` and `list_run_configurations` accept `offset`
+(nonnegative, default 0) and `limit` (1–500, omitted means all remaining) in either mode.
+For example, call `list_breakpoints` with `{"compact":true,"limit":10,"offset":0}`, then offset 10.
+Use the exact returned path for `file_path`. Counts cover the filtered set before paging.
+Other lists finish when fewer than `limit` entries arrive, possibly an empty final page.
+The active thread or configuration may be outside the page. Pages follow live IDE order and
+can shift across calls. Refresh after mutations or stepping and always use returned IDs.
+
 ## Tool Overview
 
 Tools are organized into categories based on functionality:
@@ -220,6 +253,8 @@ Lists all run configurations available in the project.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
+| `offset`, `limit` | integer | No | [Paging](#paging) |
 | `project_path` | string | No | Project path (required if multiple projects open) |
 
 **Example Request:**
@@ -595,6 +630,7 @@ Gets comprehensive status of a debug session including variables, stack, and sou
 | `include_source_context` | boolean | No | Include source code (default: true) |
 | `source_context_lines` | integer | No | Lines above/below current line (default: 5) |
 | `max_stack_frames` | integer | No | Max stack frames to return (default: 10) |
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
 | `project_path` | string | No | Project path |
 
 **Example Request:**
@@ -737,9 +773,9 @@ Lists all breakpoints in the project.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `file_path` | string | No | Filter by file path |
-| `type` | string | No | Filter by type: `line`, `exception` |
-| `enabled` | boolean | No | Filter by enabled state |
+| `file_path` | string | No | Exact returned path |
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
+| `offset`, `limit` | integer | No | [Paging](#paging) |
 | `project_path` | string | No | Project path |
 
 **Example Request:**
@@ -750,7 +786,8 @@ Lists all breakpoints in the project.
   "params": {
     "name": "list_breakpoints",
     "arguments": {
-      "file_path": "/Users/dev/project/src/UserService.java"
+      "file_path": "/Users/dev/project/src/UserService.java",
+      "compact": true
     }
   }
 }
@@ -764,25 +801,22 @@ Lists all breakpoints in the project.
     {
       "id": "bp_123",
       "type": "line",
-      "file": "/Users/dev/project/src/UserService.java",
       "line": 42,
       "enabled": true,
-      "condition": null,
-      "logMessage": null,
       "suspendPolicy": "all"
     },
     {
       "id": "bp_456",
       "type": "line",
-      "file": "/Users/dev/project/src/UserService.java",
       "line": 58,
       "enabled": true,
       "condition": "user != null",
-      "logMessage": null,
       "suspendPolicy": "all"
     }
   ],
-  "count": 2
+  "totalCount": 2,
+  "enabledCount": 2,
+  "sharedFile": "/Users/dev/project/src/UserService.java"
 }
 ```
 
@@ -1255,6 +1289,7 @@ Gets the current call stack.
 |-----------|------|----------|-------------|
 | `session_id` | string | No | Session ID |
 | `max_frames` | integer | No | Maximum frames to return (default: 50) |
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
 | `project_path` | string | No | Project path |
 
 **Example Request:**
@@ -1373,6 +1408,8 @@ Lists all threads in the debug session.
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `session_id` | string | No | Session ID |
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
+| `offset`, `limit` | integer | No | [Paging](#paging) |
 | `project_path` | string | No | Project path |
 
 **Example Request:**
@@ -1440,6 +1477,9 @@ Gets all variables visible in the current stack frame.
 |-----------|------|----------|-------------|
 | `session_id` | string | No | Session ID |
 | `frame_index` | integer | No | Stack frame index (default: 0) |
+| `compact` | boolean | No | [Compact inspection](#compact-inspection) |
+| `offset`, `limit` | integer | No | [Paging](#paging) |
+| `name` | string | No | Exact variable name |
 | `project_path` | string | No | Project path |
 
 **Example Request:**
