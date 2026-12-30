@@ -230,6 +230,17 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
 
 > **Note**: The port can be changed in <kbd>Settings</kbd> > <kbd>Tools</kbd> > <kbd>Debugger MCP Server</kbd>.
 
+## Smaller debugger replies
+
+Use `wait_for_pause` with `{"timeout":30,"compact":true}` to see where execution stopped. Ask
+`get_variables` for `{"name":"total","compact":true}` or request the full state with
+`get_debug_session_status` and `{"compact":false}`. When you know you need the full context, get it
+directly from `wait_for_pause` in full mode.
+
+Seven inspection tools accept `compact`. The [tool reference](USAGE.md#compact-inspection) covers
+the IDE preference, paging, and how to read shared breakpoint paths. The [token audit](docs/token-audit.md)
+includes per-tool measurements, sample sessions and reproduction steps.
+
 ## Available Tools
 
 The plugin provides **30 MCP tools** organized by category:
@@ -297,7 +308,7 @@ workflow and select the option to reuse that configuration.
 | `step_out` | Step out of current method |
 | `run_to_line` | Continue execution until a specific line |
 | `jump_to_line` | Move the paused execution point to another line without running the code in between (Python/pydevd) |
-| `wait_for_pause` | Block until the session pauses (breakpoint, step, manual) and return full status |
+| `wait_for_pause` | Block until the session pauses (breakpoint, step, manual) and return full or compact status |
 
 `jump_to_line` has confirmed completion support on Python/pydevd. A debugger refusal or error retains `isError: true` and its reason. Unknown completion (including debugpy) returns `isError: true`, `status: "completion_unverified"`, and no `newState`; the jump may have happened, may be pending, or may not have been applied. Do not automatically retry. Inspect the requested session with `get_debug_session_status` before deciding what to do next. Status inspection is observational and cannot establish the original thread identity. See [completion reporting](USAGE.md#jump_to_line).
 
@@ -430,6 +441,7 @@ Configure the plugin at <kbd>Settings</kbd> > <kbd>Tools</kbd> > <kbd>Debugger M
 |---------|---------|-------------|
 | Server Host | 127.0.0.1 | Bind address for the MCP server. Use `127.0.0.1` for localhost only, `0.0.0.0` for all interfaces, or a custom IP |
 | Server Port | IDE-specific | Each IDE has a unique default port (e.g., 29190 for IntelliJ, 29192 for PyCharm). Range: 1024-65535 |
+| Use compact inspection results by default for all clients | Off | Changes the default for seven tools. An explicit `compact` argument wins. |
 | Exposed tools | All enabled | Choose individual tools to expose. Changes apply to existing connections; clients that cache tools may need to refresh or reconnect. Calls already in progress continue. |
 | Max History Size | 1000 | Maximum number of commands to keep in history |
 | Evaluate Expression Safety Mode | Unrestricted | Controls plugin-side filtering before `evaluate_expression` reaches the debugger evaluator. `Unrestricted` preserves previous behavior. `Default blocklist` blocks built-in risky categories. `Read-only` also rejects mutation syntax and method calls that cannot be proven read-only |

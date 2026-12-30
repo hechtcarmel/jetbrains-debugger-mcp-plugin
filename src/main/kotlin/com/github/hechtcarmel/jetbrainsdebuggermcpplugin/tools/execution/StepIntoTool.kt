@@ -10,10 +10,7 @@ class StepIntoTool : AbstractExecutionControlTool() {
 
     override val name = "step_into"
 
-    override val description = """
-        Steps into the function call on the current line, entering the function body.
-        Use when you need to debug inside a function. If no function call exists on the current line, behaves like step_over.
-    """.trimIndent()
+    override val description = "Step into a call or step over if none. Use wait_for_pause afterward."
 
     override val annotations = ToolAnnotationPresets.mutable("Step Into")
 

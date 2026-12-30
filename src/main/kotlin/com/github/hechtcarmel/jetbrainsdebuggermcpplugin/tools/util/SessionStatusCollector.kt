@@ -32,7 +32,7 @@ object SessionStatusCollector {
 
         val suspendContext = if (isPaused) session.suspendContext else null
         val executionStack = suspendContext?.activeExecutionStack
-        val stackFrames = if (executionStack != null) {
+        val stackFrames = if (executionStack != null && maxStackFrames > 0) {
             StackFrameUtils.collectStackFrames(executionStack, maxStackFrames)
         } else {
             emptyList()

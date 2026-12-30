@@ -20,10 +20,7 @@ class SelectStackFrameTool : AbstractMcpTool() {
 
     override val name = "select_stack_frame"
 
-    override val description = """
-        Changes the current stack frame context for variable inspection and expression evaluation.
-        Use to inspect variables in a caller's scope. Frame 0 is the current function; higher indices are callers.
-    """.trimIndent()
+    override val description = "Select a paused frame for inspection and evaluation. Higher indices are callers."
 
     override val annotations = ToolAnnotationPresets.idempotentMutable("Select Stack Frame")
 

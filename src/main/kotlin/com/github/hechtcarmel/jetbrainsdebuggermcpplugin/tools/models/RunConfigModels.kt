@@ -1,5 +1,7 @@
 package com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -7,14 +9,15 @@ import kotlinx.serialization.Serializable
  *
  * Returned by list_run_configurations tool.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RunConfigurationInfo(
     val name: String,
     val type: String,
     val typeId: String,
     val isTemporary: Boolean = false,
-    val canRun: Boolean = true,
-    val canDebug: Boolean = true,
+    @EncodeDefault val canRun: Boolean = true,
+    @EncodeDefault val canDebug: Boolean = true,
     val folder: String? = null,
     val description: String? = null
 )

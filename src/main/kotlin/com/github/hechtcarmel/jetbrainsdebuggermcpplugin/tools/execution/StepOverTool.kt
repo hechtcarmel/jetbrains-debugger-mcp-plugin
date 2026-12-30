@@ -10,10 +10,7 @@ class StepOverTool : AbstractExecutionControlTool() {
 
     override val name = "step_over"
 
-    override val description = """
-        Executes the current line and stops at the next line, without entering function calls.
-        Use for line-by-line debugging when you don't need to inspect function internals. Check get_debug_session_status for the new location.
-    """.trimIndent()
+    override val description = "Step past the current line without entering calls. Use wait_for_pause afterward."
 
     override val annotations = ToolAnnotationPresets.mutable("Step Over")
 

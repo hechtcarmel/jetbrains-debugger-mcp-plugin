@@ -22,10 +22,7 @@ class GetSourceContextTool : AbstractMcpTool() {
 
     override val name = "get_source_context"
 
-    override val description = """
-        Returns source code lines around a specific location or the current execution point.
-        Use to see the code context without switching to the IDE. Shows line numbers and indicates which lines have breakpoints.
-    """.trimIndent()
+    override val description = "Read numbered source lines and breakpoints around a file/line or the paused location."
 
     override val annotations = ToolAnnotationPresets.readOnly("Get Source Context")
 
@@ -36,10 +33,10 @@ class GetSourceContextTool : AbstractMcpTool() {
             put(propName, propSchema)
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
-            put("file_path", stringProperty("Absolute path to the source file. Files inside JAR/ZIP archives are supported with the '!/' separator, e.g. '/path/to/lib-sources.jar!/com/example/Foo.kt' (the IDE's 'Copy Absolute Path' format for library sources). If not provided, uses current debug position."))
+            put("file_path", stringProperty("Absolute source path. Use !/ inside JAR/ZIP archives."))
             put("line", integerProperty("Center line number (1-based). If not provided with file_path, uses current position.", minimum = 1))
-            put("lines_before", integerProperty("Number of source lines to include before the target line. Use larger values when you need more context to understand the code flow.", default = 5, minimum = 0))
-            put("lines_after", integerProperty("Number of source lines to include after the target line. Use larger values to see more of the upcoming code.", default = 5, minimum = 0))
+            put("lines_before", integerProperty("Lines before target.", default = 5, minimum = 0))
+            put("lines_after", integerProperty("Lines after target.", default = 5, minimum = 0))
         }
         put("required", buildJsonArray { })
         put("additionalProperties", false)

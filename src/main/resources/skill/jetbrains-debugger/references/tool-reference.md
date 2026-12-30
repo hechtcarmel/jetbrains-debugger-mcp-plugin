@@ -1,5 +1,20 @@
 # JetBrains Debugger MCP - Complete Tool Reference
 
+## Controlling response size
+
+If advertised, `compact:true` skips locals, source and stack on `wait_for_pause` and
+`get_debug_session_status`. On status, explicitly request just the sections you need with
+`include_variables`, `include_source_context` or `max_stack_frames`. Use `compact:false` for full
+detail even when compact mode is the IDE default. `get_stack_trace` accepts `compact` and
+`max_frames` independently.
+
+`list_breakpoints`, `get_variables`, `list_threads` and `list_run_configurations` also accept
+`compact`, `offset` (default 0) and `limit` (1–500, omitted means all remaining). Stop only on a successful
+short page. If enumeration fails, keep the same offset and retry transient errors while paused.
+Filter before paging with exact `file_path` for breakpoints or `name` for variables.
+Compact breakpoint entries inherit `sharedFile` from the result when present. Counts cover
+all matches. Optional defaults and unavailable fields may be absent. Always use returned IDs.
+
 ## Table of Contents
 - [Session Management](#session-management)
 - [Breakpoints](#breakpoints)

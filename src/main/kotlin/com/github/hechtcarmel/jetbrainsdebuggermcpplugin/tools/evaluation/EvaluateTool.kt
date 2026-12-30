@@ -26,13 +26,7 @@ class EvaluateTool : AbstractMcpTool() {
 
     override val name = "evaluate_expression"
 
-    override val description = """
-        Evaluates an arbitrary expression in the current debug context and returns the result.
-        Use to compute values, call methods, or inspect complex expressions. Can modify state if the expression has side effects.
-        Evaluation is filtered by the IDE's Evaluate Expression safety mode unless it is set to Unrestricted.
-
-        **Language limitations:** Native debuggers (LLDB/GDB) used for Rust, C++, and Go have limited expression evaluation. Method calls (e.g., `s.len()`, `vec.size()`) may not work. Variable inspection works well. Full expression support is available in Java, Kotlin, Python, and JavaScript.
-    """.trimIndent()
+    override val description = "Evaluate in a paused frame. May change state and is subject to IDE safety settings. Native LLDB/GDB may reject method calls."
 
     override val annotations = ToolAnnotationPresets.mutable("Evaluate Expression")
 
@@ -43,7 +37,7 @@ class EvaluateTool : AbstractMcpTool() {
             put(propName, propSchema)
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
-            put("expression", stringProperty("Expression to evaluate in the current context. Can be a variable name, method call, arithmetic, or complex expression. May be blocked by the IDE's Evaluate Expression safety mode. Examples: 'x', 'list.size()', 'a + b * 2', 'String.format(\"%d\", count)'"))
+            put("expression", stringProperty("Target-language expression, e.g. count + 1."))
             put("frame_index", integerProperty("Stack frame index for evaluation context (0 = current frame)", default = 0, minimum = 0))
         }
         putJsonArray("required") {

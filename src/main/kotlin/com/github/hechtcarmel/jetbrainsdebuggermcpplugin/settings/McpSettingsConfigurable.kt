@@ -13,6 +13,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.options.ConfigurationException
 import com.intellij.ui.ToolbarDecorator
+import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
@@ -37,6 +38,7 @@ class McpSettingsConfigurable : Configurable {
 
     private var mainPanel: JPanel? = null
     private var serverHostComboBox: JComboBox<String>? = null
+    private var compactResults: JBCheckBox? = null
     private var maxHistorySpinner: JSpinner? = null
     private var serverPortSpinner: JSpinner? = null
     private var safetyModeComboBox: JComboBox<EvaluateExpressionSafetyMode>? = null
@@ -53,6 +55,9 @@ class McpSettingsConfigurable : Configurable {
         }
         serverPortSpinner = JSpinner(SpinnerNumberModel(McpConstants.getDefaultServerPort(), 1024, 65535, 1)).apply {
             toolTipText = "The port number for the MCP server (1024-65535). Different IDEs have different defaults to avoid conflicts."
+        }
+        compactResults = JBCheckBox("Use compact inspection results by default for all clients").apply {
+            toolTipText = "Pause and status omit locals, stack and source by default. Send compact=false for full details."
         }
         maxHistorySpinner = JSpinner(SpinnerNumberModel(1000, 100, 10000, 100))
         safetyModeComboBox = JComboBox(EvaluateExpressionSafetyMode.entries.toTypedArray()).apply {
@@ -110,6 +115,7 @@ class McpSettingsConfigurable : Configurable {
             .addLabeledComponent(JBLabel("Server port:"), serverPortSpinner!!, 1, false)
             .addLabeledComponent(JBLabel("Max history size:"), maxHistorySpinner!!, 1, false)
             .addSeparator()
+            .addComponent(compactResults!!)
             .addComponent(JBLabel("<html><b>Exposed tools</b></html>"))
             .addComponent(JBLabel("Changes take effect when applied. Clients may need to refresh their tool list."))
             .addComponent(toolsPanel)
@@ -130,6 +136,7 @@ class McpSettingsConfigurable : Configurable {
         val settings = McpSettings.getInstance()
         return (serverHostComboBox?.selectedItem as? String ?: McpConstants.DEFAULT_SERVER_HOST) != settings.serverHost ||
                (serverPortSpinner?.value as? Int) != settings.serverPort ||
+               compactResults?.isSelected != settings.compactResults ||
                (maxHistorySpinner?.value as? Int) != settings.maxHistorySize ||
                (safetyModeComboBox?.selectedItem as? EvaluateExpressionSafetyMode ?: EvaluateExpressionSafetyMode.DEFAULT) != settings.evaluateExpressionSafetyMode ||
                getCustomRegexRulesFromTable() != settings.customEvaluateExpressionBlockRules ||
@@ -166,6 +173,7 @@ class McpSettingsConfigurable : Configurable {
         service?.updateExposedTools(oldDisabled, newDisabled)
         settings.serverPort = newPort
         settings.serverHost = newHost
+        settings.compactResults = compactResults?.isSelected == true
         settings.maxHistorySize = (maxHistorySpinner?.value as? Int) ?: 1000
         settings.evaluateExpressionSafetyMode = newSafetyMode
         settings.customEvaluateExpressionBlockRules = newCustomRegexRules
@@ -230,6 +238,7 @@ class McpSettingsConfigurable : Configurable {
         val settings = McpSettings.getInstance()
         serverHostComboBox?.selectedItem = settings.serverHost
         serverPortSpinner?.value = settings.serverPort
+        compactResults?.isSelected = settings.compactResults
         maxHistorySpinner?.value = settings.maxHistorySize
         safetyModeComboBox?.selectedItem = settings.evaluateExpressionSafetyMode
         customRegexTableModel?.setItems(settings.customEvaluateExpressionBlockRules)
@@ -244,6 +253,7 @@ class McpSettingsConfigurable : Configurable {
         mainPanel = null
         serverHostComboBox = null
         serverPortSpinner = null
+        compactResults = null
         maxHistorySpinner = null
         safetyModeComboBox = null
         safetyModeExplanationLabel = null

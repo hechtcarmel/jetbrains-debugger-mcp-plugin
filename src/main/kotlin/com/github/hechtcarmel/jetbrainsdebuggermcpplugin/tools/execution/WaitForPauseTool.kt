@@ -31,13 +31,7 @@ class WaitForPauseTool : AbstractMcpTool() {
 
     override val name = "wait_for_pause"
 
-    override val description = """
-        Waits for a debug session to pause (breakpoint hit, exception, or manual pause). Returns the full session status when paused, equivalent to calling get_debug_session_status.
-        Use after resume_execution, start_debug_session, or any execution control tool to avoid manual polling.
-        The timeout parameter is required and specifies the maximum wait time in seconds.
-        If session_id is omitted and no session exists yet (e.g., right after start_debug_session), the tool will wait for a session to appear before waiting for it to pause. This means you can call start_debug_session followed by wait_for_pause without needing to poll for the session ID.
-        Optionally filter by breakpoint_ids to only return when specific breakpoints are hit — non-matching breakpoint pauses are auto-resumed.
-    """.trimIndent()
+    override val description = "Wait after start, resume or step. Returns status on pause, timeout or session stop. Filtering by breakpoint_ids may resume execution."
 
     override val annotations = ToolAnnotationPresets.mutable("Wait For Pause")
 
@@ -45,9 +39,9 @@ class WaitForPauseTool : AbstractMcpTool() {
         put("type", "object")
         putJsonObject("properties") {
             putJsonObject("waitResult") { put("type", "string"); put("description", "Why the wait completed: 'paused', 'timeout', or 'session_stopped'") }
-            putJsonObject("message") { put("type", "string"); put("description", "Human-readable description of the wait outcome") }
-            putJsonObject("sessionId") { put("type", "string"); put("description", "Debug session ID") }
-            putJsonObject("name") { put("type", "string"); put("description", "Debug session display name") }
+            putJsonObject("message") { put("type", "string") }
+            putJsonObject("sessionId") { put("type", "string") }
+            putJsonObject("name") { put("type", "string") }
             putJsonObject("state") { put("type", "string"); put("description", "Session state: 'running', 'paused', or 'stopped'") }
             putSessionStatusProperties()
         }
@@ -59,12 +53,13 @@ class WaitForPauseTool : AbstractMcpTool() {
         putJsonObject("properties") {
             val (propName, propSchema) = projectPathProperty()
             put(propName, propSchema)
-            put("session_id", stringProperty("Debug session ID. If omitted, uses the current session. If no session exists yet, waits for one to appear (useful right after start_debug_session)."))
-            put("timeout", integerProperty("Maximum wait time in seconds. Must be positive.", minimum = 1))
+            put("compact", booleanProperty("Return pause location and reason without locals, source or stack."))
+            put("session_id", stringProperty("Defaults to current session or waits for one to start."))
+            put("timeout", integerProperty("Wait in seconds.", minimum = 1))
             putJsonObject("breakpoint_ids") {
                 put("type", "array")
                 putJsonObject("items") { put("type", "string") }
-                put("description", "If set, only complete when one of these breakpoints is hit. Non-matching breakpoint pauses are auto-resumed. Pauses where no breakpoint is detected at the current location (e.g., exceptions, manual pauses) return immediately. Note: detection uses file/line heuristics and may not distinguish all pause causes perfectly.")
+                put("description", "Auto-resume other detected breakpoint hits. Unmatched pause causes return immediately. File/line detection is heuristic.")
             }
         }
         put("required", buildJsonArray {
@@ -74,6 +69,7 @@ class WaitForPauseTool : AbstractMcpTool() {
     }
 
     override suspend fun doExecute(project: Project, arguments: JsonObject): CallToolResult {
+        val compact = compactRequested(arguments)
         val sessionId = ToolArguments.optionalString(arguments, "session_id")
         val timeoutSeconds = ToolArguments.requireInt(arguments, "timeout")
         val breakpointIds = ToolArguments.optionalStringList(arguments, "breakpoint_ids")?.toSet()
@@ -92,7 +88,7 @@ class WaitForPauseTool : AbstractMcpTool() {
             }
 
         if (session.isStopped) {
-            return createJsonResult(buildStoppedResult(session))
+            return createJsonResult(buildStoppedResult(session), compact)
         }
 
         val timeoutMs = timeoutSeconds * 1000L
@@ -133,7 +129,10 @@ class WaitForPauseTool : AbstractMcpTool() {
 
             return when (outcome) {
                 is WaitOutcome.Paused -> {
-                    val status = SessionStatusCollector.collectStatus(project, session)
+                    val status = SessionStatusCollector.collectStatus(
+                        project, session, includeVariables = !compact, includeSourceContext = !compact,
+                        maxStackFrames = if (compact) 0 else 10
+                    )
                     createJsonResult(WaitForPauseResult(
                         waitResult = "paused",
                         message = "Session paused: ${status.pausedReason ?: "unknown"}",
@@ -149,10 +148,10 @@ class WaitForPauseTool : AbstractMcpTool() {
                         sourceContext = status.sourceContext,
                         currentThread = status.currentThread,
                         threadCount = status.threadCount
-                    ))
+                    ), compact)
                 }
                 is WaitOutcome.SessionStopped -> {
-                    createJsonResult(buildStoppedResult(session))
+                    createJsonResult(buildStoppedResult(session), compact)
                 }
                 null -> {
                     createJsonResult(WaitForPauseResult(
@@ -161,7 +160,7 @@ class WaitForPauseTool : AbstractMcpTool() {
                         sessionId = getSessionId(session),
                         name = session.sessionName,
                         state = if (session.isStopped) "stopped" else if (session.isPaused) "paused" else "running"
-                    ))
+                    ), compact)
                 }
             }
         } finally {

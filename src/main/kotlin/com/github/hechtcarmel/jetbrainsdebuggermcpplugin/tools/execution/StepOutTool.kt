@@ -7,10 +7,7 @@ class StepOutTool : AbstractExecutionControlTool() {
 
     override val name = "step_out"
 
-    override val description = """
-        Continues execution until the current function returns, then pauses at the caller.
-        Use to exit a function you've stepped into without stepping through every remaining line.
-    """.trimIndent()
+    override val description = "Run to the caller. Use wait_for_pause afterward."
 
     override val annotations = ToolAnnotationPresets.mutable("Step Out")
 

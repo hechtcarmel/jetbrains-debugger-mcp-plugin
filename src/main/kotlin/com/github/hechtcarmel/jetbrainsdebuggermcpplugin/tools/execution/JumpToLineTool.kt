@@ -42,12 +42,7 @@ class JumpToLineTool : AbstractMcpTool() {
 
     override val name = "jump_to_line"
 
-    override val description = """
-        Moves the paused execution point to another line WITHOUT running the code in between (also known as Set Next Statement, Jump to Cursor, or Set Execution Point). Unlike run_to_line, skipped lines never execute, and jumping to an earlier line executes it again. Confirmed success leaves the session paused at the new line.
-        Use to retry a block after fixing a value with set_variable, or to skip a call that crashes or has side effects, without restarting the session.
-        Works only inside the current function of the thread that paused (its top stack frame, regardless of select_stack_frame). Confirmed support is Python on the pydevd backend. Backends without a supported jump entry point return an error. If completion cannot be verified (including Python debugpy), returns isError: true with status: completion_unverified, without claiming success or a new state. Do not automatically retry: inspect the requested session first; a matching line alone does not prove same-thread completion. Status inspection is observational and cannot establish the original thread identity.
-        Skipped code leaves variables stale or unassigned (Python 3.12+ sets unassigned locals to None), jumping back re-runs side effects, and skipped 'finally' blocks or 'with' exits do not run. Python refuses jumps into a 'for' loop body or an 'except' block, and a thread stopped right after step_out or a step past a 'return' must step once more before it can jump. A target line without code (blank or comment) lands on the next line that has code.
-    """.trimIndent()
+    override val description = "Move the paused thread's top frame within its current function without executing intervening lines (Python pydevd only). Skips cleanup and assignments or repeats side effects. Blank lines advance to code. Cannot enter for/except blocks. After step_out or return, step again first. On completion_unverified (including debugpy), inspect the session and never auto-retry. Line alone cannot confirm thread identity."
 
     override val annotations = ToolAnnotationPresets.mutable("Jump to Line", destructive = true)
 

@@ -26,10 +26,7 @@ class RemoveBreakpointTool : AbstractMcpTool() {
 
     override val name = "remove_breakpoint"
 
-    override val description = """
-        Removes a breakpoint by its ID.
-        Use list_breakpoints first to find the breakpoint ID. This operation is idempotent.
-    """.trimIndent()
+    override val description = "Remove by ID from list_breakpoints or set_breakpoint. Idempotent."
 
     override val annotations = ToolAnnotationPresets.idempotentMutable("Remove Breakpoint", destructive = true)
 

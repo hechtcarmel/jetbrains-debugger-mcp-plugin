@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Opt into compact inspection results per call or in IDE settings. Breakpoint, variable, thread and run configuration lists support paging. Filter breakpoints by exact file and variables by exact name.
+
+### Changed
+
+- Shortened MCP descriptions. Three status inputs now describe mode-dependent defaults in prose. Full replies remain the default. Compact breakpoint pages may provide one `sharedFile` instead of repeated paths.
+
 ## [5.5.2] - 2026-11-22
 
 ### Fixed

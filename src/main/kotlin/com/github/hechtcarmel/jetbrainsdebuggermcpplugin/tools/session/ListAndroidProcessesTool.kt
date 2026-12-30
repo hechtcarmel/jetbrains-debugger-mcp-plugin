@@ -17,10 +17,7 @@ class ListAndroidProcessesTool internal constructor(
     private val backend: AndroidAttachBackend? = null
 ) : AbstractMcpTool() {
     override val name = "list_android_processes"
-    override val description = """
-        Lists running Android processes visible to the IDE debugger, with device serial, PID, process name and attachment state.
-        Use process_name or process_id and device_serial with attach_android_debugger to attach to a running Android app without installing or launching it or opening the process chooser. Requires the Android plugin and a connected Android device or emulator.
-    """.trimIndent()
+    override val description = "List Android devices, processes and attachment state for attach_android_debugger. Requires the Android plugin and a connected device or emulator."
     override val annotations = ToolAnnotationPresets.readOnly("List Android Processes")
     override val inputSchema = buildJsonObject {
         put("type", "object")

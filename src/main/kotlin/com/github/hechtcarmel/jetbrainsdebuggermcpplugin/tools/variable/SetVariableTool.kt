@@ -25,12 +25,7 @@ class SetVariableTool : AbstractMcpTool() {
 
     override val name = "set_variable"
 
-    override val description = """
-        Changes the value of a variable during debugging.
-        Use to test different values or fix incorrect state. Supports primitives, strings, and simple expressions. This modifies the running program's state.
-
-        **Language limitations:** Native debuggers (LLDB/GDB) used for Rust, C++, and Go have limited support for modifying complex types like strings, collections, or heap-allocated values. Works best in languages with full debug support (Java, Kotlin, Python, JavaScript).
-    """.trimIndent()
+    override val description = "Modify a paused variable using an expression. Safety settings apply. Native debuggers may reject complex types."
 
     override val annotations = ToolAnnotationPresets.mutable("Set Variable", destructive = true)
 
@@ -42,7 +37,7 @@ class SetVariableTool : AbstractMcpTool() {
             val (sessionName, sessionSchema) = sessionIdProperty()
             put(sessionName, sessionSchema)
             put("variable_name", stringProperty("Name of the variable to modify"))
-            put("new_value", stringProperty("New value as a string expression. For primitives: '42', '3.14', 'true'. For strings: '\"hello\"' (with quotes). For null: 'null'. Can also be an expression that evaluates to the target type."))
+            put("new_value", stringProperty("Expression matching the target type. Quote string literals."))
         }
         putJsonArray("required") {
             add(JsonPrimitive("variable_name"))

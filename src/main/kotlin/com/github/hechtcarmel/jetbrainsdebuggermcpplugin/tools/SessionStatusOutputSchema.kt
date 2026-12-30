@@ -28,7 +28,6 @@ internal fun JsonObjectBuilder.putSessionStatusProperties() {
             putJsonObject("className") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
             putJsonObject("methodName") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
         }
-        put("description", "Current execution location")
     }
     putJsonObject("variables") {
         put("type", "array")
@@ -41,7 +40,6 @@ internal fun JsonObjectBuilder.putSessionStatusProperties() {
                 putJsonObject("hasChildren") { put("type", "boolean") }
             }
         }
-        put("description", "Variables visible in current stack frame")
     }
     putJsonObject("stackSummary") {
         put("type", "array")
@@ -55,11 +53,9 @@ internal fun JsonObjectBuilder.putSessionStatusProperties() {
                 putJsonObject("methodName") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
             }
         }
-        put("description", "Stack trace summary")
     }
     putJsonObject("sourceContext") {
         putJsonArray("type") { add(JsonPrimitive("object")); add(JsonPrimitive("null")) }
-        put("description", "Source code around the current execution point")
     }
     putJsonObject("breakpointHit") {
         putJsonArray("type") { add(JsonPrimitive("object")); add(JsonPrimitive("null")) }
@@ -87,10 +83,8 @@ internal fun JsonObjectBuilder.putSessionStatusProperties() {
             putJsonObject("group") { putJsonArray("type") { add(JsonPrimitive("string")); add(JsonPrimitive("null")) } }
             putJsonObject("frameCount") { putJsonArray("type") { add(JsonPrimitive("integer")); add(JsonPrimitive("null")) } }
         }
-        put("description", "The thread the debugger is currently focused on")
     }
     putJsonObject("threadCount") {
         put("type", "integer")
-        put("description", "Number of threads reported for the session")
     }
 }

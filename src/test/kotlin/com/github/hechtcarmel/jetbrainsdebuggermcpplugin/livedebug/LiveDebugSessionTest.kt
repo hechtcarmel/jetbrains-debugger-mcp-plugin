@@ -11,9 +11,12 @@ import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.execution.StepOve
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.execution.WaitForPauseTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.session.ListDebugSessionsTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.session.GetConsoleOutputTool
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.session.GetDebugSessionStatusTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.session.StartDebugSessionTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.session.StopDebugSessionTool
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.runconfig.ListRunConfigurationsTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.stack.GetStackTraceTool
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.stack.ListThreadsTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.variable.GetVariablesTool
 import com.intellij.execution.RunManager
 import com.intellij.execution.configurations.ConfigurationTypeUtil
@@ -126,6 +129,14 @@ class LiveDebugSessionTest : JavaCodeInsightFixtureTestCase() {
         val port = launchDebuggee(compileDebuggee(sourcePath), "LiveDebugTarget")
         val configName = registerAttachConfiguration(port)
 
+        val configs = structured(runTool(ListRunConfigurationsTool(), buildJsonObject {
+            put("compact", true)
+            put("limit", 10)
+        }))["configurations"]!!.jsonArray
+        val config = configs.map { it.jsonObject }.single { it.str("name") == configName }
+        assertTrue("canDebug" in config && "canRun" in config)
+        assertFalse("description" in config)
+
         // set_breakpoint before the session exists — it must be installed on attach.
         val setPayload = structured(runTool(SetBreakpointTool(), buildJsonObject {
             put("file_path", sourcePath)
@@ -177,6 +188,40 @@ class LiveDebugSessionTest : JavaCodeInsightFixtureTestCase() {
             paused["variables"]!!.jsonArray.any { it.jsonObject.str("name") == "total" }
         )
 
+        val brief = structured(runTool(WaitForPauseTool(), buildJsonObject {
+            put("timeout", 5)
+            put("compact", true)
+        }))
+        assertEquals("paused", brief.str("waitResult"))
+        assertEquals(breakpointId, brief["breakpointHit"]!!.jsonObject.str("breakpointId"))
+        assertEquals(location["line"], brief["currentLocation"]!!.jsonObject["line"])
+        assertTrue(listOf("variables", "sourceContext", "stackSummary").none { it in brief })
+
+        val status = structured(runTool(GetDebugSessionStatusTool(), buildJsonObject {
+            put("compact", true)
+            put("max_stack_frames", 1)
+            put("include_source_context", true)
+            put("source_context_lines", 0)
+        }))
+        assertEquals(1, status["stackSummary"]!!.jsonArray.size)
+        assertEquals(1, status["sourceContext"]!!.jsonObject["lines"]!!.jsonArray.size)
+        assertFalse("variables" in status)
+
+        val threads = structured(runTool(ListThreadsTool(), buildJsonObject {
+            put("compact", true)
+            put("limit", 1)
+        }))["threads"]!!.jsonArray
+        assertTrue("id" in threads.single().jsonObject)
+
+        val local = structured(runTool(GetVariablesTool(), buildJsonObject {
+            put("compact", true)
+            put("name", "total")
+            put("limit", 1)
+        }))["variables"]!!.jsonArray.single().jsonObject
+        assertEquals("10", local.str("value"))
+        assertEquals("false", local["hasChildren"].toString())
+        assertFalse("isStatic" in local)
+
         // ── get_variables: the local has its real runtime value ─────────────────────────
         val variables = structured(runTool(GetVariablesTool(), buildJsonObject {}))["variables"]!!.jsonArray
         val total = variables.map { it.jsonObject }.singleOrNull { it.str("name") == "total" }
@@ -213,6 +258,13 @@ class LiveDebugSessionTest : JavaCodeInsightFixtureTestCase() {
         assertEquals("step", afterStep.str("pausedReason"))
 
         // ── get_stack_trace has the main frame at the stepped-to position ───────────────
+        val compactTop = structured(runTool(GetStackTraceTool(), buildJsonObject {
+            put("compact", true)
+            put("max_frames", 1)
+        }))["frames"]!!.jsonArray.single().jsonObject
+        assertEquals(STEP_TARGET_LINE, compactTop["line"]!!.jsonPrimitive.int)
+        assertFalse("presentation" in compactTop)
+
         val stack = structured(runTool(GetStackTraceTool(), buildJsonObject {}))
         val frames = stack["frames"]!!.jsonArray
         assertTrue("Expected at least the main frame, got: $stack", frames.size >= 1)

@@ -34,11 +34,7 @@ class RunConfigurationTool : AbstractMcpTool() {
 
     override val name = "execute_run_configuration"
 
-    override val description = """
-        Executes a run configuration in either 'run' or 'debug' mode.
-        Use when you need to run or debug a specific configuration. For debugging with full session tracking, prefer start_debug_session instead.
-        Run mode returns a run: sessionId before asynchronous startup completes. status=starting is not confirmation of success; inspect list_run_sessions/get_run_console_output for failed_start, exit code and retained output. Use stop_run_session for that exact Run ID. Debug tools do not accept Run IDs.
-    """.trimIndent()
+    override val description = "Launch a configuration. Prefer start_debug_session for debugging. Run returns a run: ID before startup succeeds. Check list_run_sessions or get_run_console_output for failures. Debug tools reject Run IDs."
 
     override val annotations = ToolAnnotationPresets.mutable("Execute Configuration")
 

@@ -4,6 +4,8 @@ import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.AbstractMcpTool
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.ToolAnnotationPresets
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models.RunConfigurationInfo
 import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.models.RunConfigurationListResult
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ResultPage
+import com.github.hechtcarmel.jetbrainsdebuggermcpplugin.tools.util.ResultPage.Companion.pageProperties
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.executors.DefaultRunExecutor
@@ -26,10 +28,7 @@ class ListRunConfigurationsTool : AbstractMcpTool() {
 
     override val name = "list_run_configurations"
 
-    override val description = """
-        Lists all available run/debug configurations in the project.
-        Use this first to discover which configurations can be debugged before calling start_debug_session.
-    """.trimIndent()
+    override val description = "Discover run configurations and which support debugging. Page until fewer than limit return."
 
     override val annotations = ToolAnnotationPresets.readOnly("List Run Configurations")
 
@@ -38,17 +37,21 @@ class ListRunConfigurationsTool : AbstractMcpTool() {
         putJsonObject("properties") {
             val (propName, propSchema) = projectPathProperty()
             put(propName, propSchema)
+            put("compact", booleanProperty("Omit descriptions and optional defaults."))
+            pageProperties()
         }
         put("required", buildJsonArray { })
         put("additionalProperties", false)
     }
 
     override suspend fun doExecute(project: Project, arguments: JsonObject): CallToolResult {
+        val compact = compactRequested(arguments)
+        val page = ResultPage(arguments)
         val runManager = RunManager.getInstance(project)
         val allSettings = runManager.allSettings
         val selectedConfig = runManager.selectedConfiguration
 
-        val configurations = allSettings.map { settings ->
+        val configurations = page.select(allSettings).map { settings ->
             val configuration = settings.configuration
             val configurationType = settings.type
 
@@ -60,14 +63,14 @@ class ListRunConfigurationsTool : AbstractMcpTool() {
                 canRun = canExecute(project, settings, DefaultRunExecutor.getRunExecutorInstance()),
                 canDebug = canExecute(project, settings, DefaultDebugExecutor.getDebugExecutorInstance()),
                 folder = settings.folderName,
-                description = configuration.toString().takeIf { it != settings.name }
+                description = if (compact) null else configuration.toString().takeIf { it != settings.name }
             )
         }
 
         return createJsonResult(RunConfigurationListResult(
             configurations = configurations,
             activeConfiguration = selectedConfig?.name
-        ))
+        ), compact)
     }
 
     private fun canExecute(

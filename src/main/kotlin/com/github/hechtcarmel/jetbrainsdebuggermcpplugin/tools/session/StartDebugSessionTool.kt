@@ -30,10 +30,7 @@ class StartDebugSessionTool : AbstractMcpTool() {
 
     override val name = "start_debug_session"
 
-    override val description = """
-        Starts a new debug session for a specified run configuration and returns the session ID.
-        Use this to begin debugging. Call list_run_configurations first to discover available configurations.
-    """.trimIndent()
+    override val description = "Debug a configuration from list_run_configurations. Use wait_for_pause even if startup is pending."
 
     override val annotations = ToolAnnotationPresets.mutable("Start Debug Session")
 
