@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [5.6.1] - 2027-01-02
+
+### Fixed
+
+- Avoid the false v2 migration/reinstall warning after saving unrelated settings (including compact results) while preserving the existing MCP endpoint and genuine legacy migration behavior (#113).
+
 ## [5.6.0] - 2026-12-30
 
 ### Added
@@ -333,7 +339,8 @@
 - MCP protocol version 2024-11-05
 - Compatible with all JetBrains IDEs that support XDebugger (IntelliJ IDEA, PyCharm, WebStorm, GoLand, PhpStorm, RubyMine, CLion, Rider, Android Studio)
 
-[Unreleased]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.6.0...HEAD
+[Unreleased]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.6.1...HEAD
+[5.6.1]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.6.0...5.6.1
 [5.6.0]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.2...5.6.0
 [5.5.2]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.1...5.5.2
 [5.5.1]: https://github.com/hechtcarmel/jetbrains-debugger-mcp-plugin/compare/5.5.0...5.5.1
