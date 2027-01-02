@@ -41,12 +41,11 @@ class McpServerStartupActivity : ProjectActivity {
         LOG.info("MCP Server startup activity executing for project: ${project.name}")
 
         try {
-            // Check for v2.0.0 migration
+            // Claim the one-time v2 migration notice, including the no-notice decision.
             val settings = McpSettings.getInstance()
-            val migrationNotificationShown = settings.needsV2Migration()
+            val migrationNotificationShown = settings.consumeV2MigrationNotification()
             if (migrationNotificationShown) {
                 showMigrationNotification(project)
-                settings.markV2MigrationComplete()
             }
 
             // Start the MCP server. The service constructor deliberately does not bind the
