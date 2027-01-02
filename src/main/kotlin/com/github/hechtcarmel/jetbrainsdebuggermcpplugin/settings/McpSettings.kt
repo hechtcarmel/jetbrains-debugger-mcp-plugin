@@ -79,25 +79,25 @@ class McpSettings : PersistentStateComponent<McpSettings.State> {
         }
 
     /**
-     * Checks if migration to v2.0.0 is needed (user upgrading from v1.x).
-     * Returns true if user had the plugin installed before v2.0.0.
+     * Claims the one-time v2 migration notice, if the saved state looks like a v1.x
+     * installation. v1 stored only maxHistorySize; an explicit port, host, or any
+     * other modern preference is evidence that the settings were saved by v2+.
+     *
+     * A default state is indistinguishable from a fresh installation, so do not
+     * warn in that case. Record the check even when no notice is needed: a later
+     * settings edit must not be mistaken for a legacy upgrade. The application
+     * service can be checked by several project startup activities concurrently.
      */
-    fun needsV2Migration(): Boolean {
-        // If already migrated to v2, no need
+    @Synchronized
+    fun consumeV2MigrationNotification(): Boolean {
         if (myState.migratedToVersion >= 2) return false
 
-        // If this is a fresh install (all defaults), no migration needed
-        // A fresh install would have: serverPort=-1, maxHistorySize=1000
-        val isFreshInstall = myState.serverPort == -1 && myState.maxHistorySize == 1000
+        val defaults = State()
+        val looksLikeV1Settings = myState.maxHistorySize != defaults.maxHistorySize &&
+            myState == defaults.copy(maxHistorySize = myState.maxHistorySize)
 
-        return !isFreshInstall
-    }
-
-    /**
-     * Marks the v2.0.0 migration as complete.
-     */
-    fun markV2MigrationComplete() {
         myState.migratedToVersion = 2
+        return looksLikeV1Settings
     }
 
     companion object {

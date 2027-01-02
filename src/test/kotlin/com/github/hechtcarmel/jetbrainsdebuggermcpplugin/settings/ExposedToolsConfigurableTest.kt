@@ -32,6 +32,36 @@ class ExposedToolsConfigurableTest : BasePlatformTestCase() {
         }
     }
 
+    fun `test changing compact results on fresh install does not trigger migration on restart`() {
+        val settings = McpSettings.getInstance()
+        // Keep the service's original settings intact for neighboring platform tests.
+        val originalXml = com.intellij.util.xmlb.XmlSerializer.serialize(settings.state)
+        val configurable = McpSettingsConfigurable()
+        try {
+            settings.loadState(McpSettings.State())
+            assertFalse(settings.consumeV2MigrationNotification())
+            val originalHost = settings.serverHost
+            val originalPort = settings.serverPort
+            val panel = configurable.createComponent()
+            configurable.reset()
+            val checkbox = panel.components.filterIsInstance<JCheckBox>().single { it.text.startsWith("Use compact") }
+            checkbox.isSelected = true
+            configurable.apply()
+
+            val persisted = com.intellij.util.xmlb.XmlSerializer.serialize(settings.state)
+            val restarted = McpSettings().apply {
+                loadState(com.intellij.util.xmlb.XmlSerializer.deserialize(persisted, McpSettings.State::class.java))
+            }
+            assertTrue(restarted.compactResults)
+            assertEquals(originalHost, restarted.serverHost)
+            assertEquals(originalPort, restarted.serverPort)
+            assertFalse(restarted.consumeV2MigrationNotification())
+        } finally {
+            settings.loadState(com.intellij.util.xmlb.XmlSerializer.deserialize(originalXml, McpSettings.State::class.java))
+            configurable.disposeUIResources()
+        }
+    }
+
     fun `test apply reset and cancel preserve unknown tool selections`() {
         val settings = McpSettings.getInstance()
         val original = settings.disabledTools
